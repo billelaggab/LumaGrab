@@ -3,7 +3,7 @@
 > **"Grab the Light. Keep the Moment."**
 
 <p align="center">
-  <b>برنامج سطح مكتب لتحميل الفيديوهات والصوتيات</b> • مبني على <b>yt-dlp</b> و <b>ffmpeg</b> و <b>PySide6</b>
+  <b>Desktop application for downloading videos and audio</b> • Built on <b>yt-dlp</b>, <b>ffmpeg</b> and <b>PySide6</b>
 </p>
 
 <p align="center">
@@ -12,204 +12,212 @@
   <img src="https://img.shields.io/badge/yt--dlp-latest-orange?style=for-the-badge" alt="yt-dlp"/>
   <img src="https://img.shields.io/badge/ffmpeg-supported-red?style=for-the-badge&logo=ffmpeg" alt="ffmpeg"/>
   <img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="License"/>
+  <img src="https://img.shields.io/badge/Tests-75%20passing-brightgreen?style=for-the-badge" alt="Tests"/>
 </p>
 
 ---
 
-## ✨ ما هو LumaGrab؟
+## ✨ What is LumaGrab?
 
-تطبيق سطح مكتب بسيط وموثوق لتحميل المحتوى المرئي والصوتي من منصات مثل YouTube وInstagram وTikTok وغيرها. يُستخدم `yt-dlp` كمكتبة Python، و`ffmpeg` لمعالجة الوسائط (دمج، استخراج صوت، ترجمات، إلخ).
-
----
-
-## 🚀 الميزات الرئيسية
-
-### 📥 التحميل
-| الميزة | الوصف |
-|--------|-------|
-| 🎬 فيديو منفرد / قائمة تشغيل | تحميل فيديو واحد أو قائمة كاملة مع اختيار عناصر محددة |
-| 🔗 روابط متعددة | لصق عدة روابط دفعة واحدة |
-| 🌐 رابط مباشر | تحميل الروابط المباشرة مع دعم `Range` واستئناف `.part` |
-| 🖱️ سحب وإفلات | سحب الروابط وإفلاتها على النافذة |
-| 📋 مراقبة الحافظة | كشف الروابط من الحافظة مع نافذة معاينة |
-| 🖼️ صور مصغرة | عرض الصور المصغرة بتحميل كسول وكاش |
-| 📁 اختيار المجلد | حفظ في مجلد عام أو لكل مهمة على حدة |
-| 🔄 منع التكرار | استخدام `download_archive` لتجنب التحميل المكرر |
-
-### 🎚️ الجودة والصيغة
-| الخيار | القيم المدعومة |
-|--------|---------------|
-| 📊 الجودة | Best / 4K / 1440p / 1080p / 720p / 480p / 360p / صوت فقط |
-| 🎞️ معدل الإطارات | Original / 24 / 30 / 60 (بدون إعادة ترميز) |
-| 📦 الحاوية | MP4 / MKV |
-| 🎵 استخراج الصوت | MP3 / M4A / WAV / FLAC |
-| 🏷️ الميتاداتا | تضمين الصورة المصغرة والميتاداتا |
-| 💬 الترجمات | `.srt` / `.vtt` (يدوية وتلقائية) |
-
-### ⚡ إدارة التحميلات
-| الميزة | التفاصيل |
-|--------|----------|
-| ⏱️ تحميلات متزامنة | عدد يحدده المستخدم، الباقي في الانتظار |
-| 🚀 تحديد السرعة | يُقسم على التحميلات النشطة |
-| 🔁 استئناف | استئناف التحميلات المقطوعة من حيث توقفت |
-| 🔄 إعادة محاولة | تلقائية (الافتراضي 3 محاولات) |
-| ⏸️ التحكم | إيقاف مؤقت / استئناف / إلغاء / إعادة محاولة |
-| 🗑️ مسح المكتملة | زر واحد لمسح جميع المكتملات |
-| 💾 حفظ الطابور | استعادة الطابور بعد الإغلاق أو الانهيار |
-| 📂 فتح الملف | فتح الملف أو المجلد بعد الاكتمال |
-
-### 🎨 الواجهة
-| الميزة | التفاصيل |
-|--------|----------|
-| 🌐 لغتان | الإنجليزية LTR والعربية RTL مع تبديل فوري |
-| 🌗 مظاهر | فاتح / داكن / حسب النظام |
-| 🔔 إشعارات | سطح مكتب وصوت عند الاكتمال |
-| 📱 شريط النظام | التصغير إلى أيقونة النظام |
-| 📚 سجل | سجل تحميلات مع بحث |
-
-### 🔧 متقدم
-| الميزة | التفاصيل |
-|--------|----------|
-| 🍪 كوكيز | ملف `cookies.txt` أو من المتصفح |
-| 🌍 Proxy | دعم البروكسي |
-| 📝 قالب تسمية | قالب تسمية مخصص للملفات |
-| 🔄 تحديث yt-dlp | من داخل التطبيق دون إعادة تحزيم |
-| 🔌 إطفاء الجهاز | خيار اختياري بعد الانتهاء |
+A simple and reliable desktop application for downloading video and audio content from platforms supported by `yt-dlp` such as YouTube, Instagram, TikTok, and others. Uses `yt-dlp` as a Python library (not as a CLI command), and `ffmpeg` for media processing (merging, audio extraction, subtitles, etc.).
 
 ---
 
-## 🛠️ التقنيات المستخدمة
+## 🚀 Main Features
 
-| الطبقة | التقنية | الشعار |
-|--------|---------|--------|
-| اللغة | Python 3.10+ | 🐍 |
-| الواجهة | PySide6 (Qt 6) | 🎨 |
-| محرك التحميل | yt-dlp (مكتبة Python) | ⬇️ |
-| معالجة الوسائط | ffmpeg (خارجي) | 🎬 |
-| التخزين | SQLite + JSON | 💾 |
-| وسم الصوت | mutagen | 🎵 |
-| HTTP مباشر | requests | 🌐 |
-| الإشعارات | QSystemTrayIcon + QSoundEffect | 🔔 |
+### 📥 Download
+
+| Feature | Description |
+|---------|-------------|
+| 🎬 Single Video / Playlist | Download one video or full playlist with selective item selection |
+| 🔗 Multiple URLs | Paste several URLs at once |
+| 🌐 Direct Link | Download direct links with `Range` support and `.part` resume |
+| 🖱️ Drag & Drop | Drag URLs and drop them onto the window |
+| 📋 Clipboard Monitor | Detect links from clipboard with preview window before adding |
+| 🖼️ Thumbnails | Lazy loading thumbnail display with cache |
+| 📁 Save Folder | Choose global or per-task save folder |
+| 🔄 Prevent Duplicates | Use `download_archive` to avoid re-downloading |
+
+### 🎚️ Quality & Format
+
+| Option | Supported Values |
+|--------|------------------|
+| 📊 Quality | Best / 4K / 1440p / 1080p / 720p / 480p / 360p / Audio only |
+| 🎞️ Frame Rate | Original / 24 / 30 / 60 (stream selection without re-encoding) |
+| 📦 Container | MP4 / MKV |
+| 🎵 Audio Extraction | MP3 / M4A / WAV / FLAC |
+| 🏷️ Metadata | Embed thumbnail and metadata |
+| 💬 Subtitles | `.srt` / `.vtt` (manual and automatic) |
+
+### ⚡ Download Management
+
+| Feature | Details |
+|---------|---------|
+| ⏱️ Concurrent Downloads | User-defined active count, rest queued |
+| 🚀 Speed Limit | Divided among active downloads |
+| 🔁 Resume | Resume interrupted downloads from where they stopped |
+| 🔄 Auto Retry | Automatic (default 3 attempts) |
+| ⏸️ Control | Pause / Resume / Cancel / Manual Retry |
+| 🗑️ Clear Completed | One button to clear all completed |
+| 💾 Queue Persistence | Restore queue after shutdown or crash |
+| 📂 Open File | Open file or folder after completion |
+
+### 🎨 Interface
+
+| Feature | Details |
+|---------|---------|
+| 🌐 Bilingual | English LTR / Arabic RTL with instant switching |
+| 🌗 Themes | Light / Dark / System |
+| 🔔 Notifications | Desktop notification and sound on completion |
+| 📱 System Tray | Minimize to system tray icon |
+| 📚 History | Download history with search |
+
+### 🔧 Advanced
+
+| Feature | Details |
+|---------|---------|
+| 🍪 Cookies | `cookies.txt` file or from browser |
+| 🌍 Proxy | Proxy support |
+| 📝 Filename Template | Custom filename template |
+| 🔄 yt-dlp Updater | Update from within the app without reinstallation |
+| 🔌 Shutdown | Optional shutdown when done |
 
 ---
 
-## 📋 المتطلبات الأساسية
+## 🛠️ Technologies Used
 
-| المكون | الإصدار |
-|--------|---------|
-| Python | 3.10 أو أحدث |
-| PySide6 | 6.6 أو أحدث |
-| yt-dlp | 2025.1.1 أو أحدث |
-| ffmpeg | خارجي (في PATH أو `assets/bin/`) |
+| Layer | Technology | Icon |
+|-------|------------|------|
+| Language | Python 3.10+ | 🐍 |
+| UI | PySide6 (Qt 6) | 🎨 |
+| Download Engine | yt-dlp (Python library) | ⬇️ |
+| Media Processing | ffmpeg (external) | 🎬 |
+| Storage | SQLite + JSON | 💾 |
+| Audio Tagging | mutagen | 🎵 |
+| Direct HTTP | requests | 🌐 |
+| Notifications | QSystemTrayIcon + QSoundEffect | 🔔 |
 
 ---
 
-## 📦 التثبيت والتشغيل
+## 📋 Requirements
 
-### من المصدر (للتطوير)
+| Component | Version |
+|-----------|---------|
+| Python | 3.10 or newer |
+| PySide6 | 6.6 or newer |
+| yt-dlp | 2025.1.1 or newer |
+| ffmpeg | External executable (in PATH or `assets/bin/`) |
+
+---
+
+## 📦 Installation & Usage
+
+### From Source (Development)
 
 ```bash
-# انتقل إلى مجلد المشروع
+# Navigate to project directory
 cd LumaGrab
 
-# أنشئ بيئة افتراضية
+# Create virtual environment
 python -m venv .venv
 
-# فعال البيئة (Windows)
+# Activate environment (Windows)
 .\.venv\Scripts\Activate.ps1
-# أو على Linux/macOS:
+# or on Linux/macOS:
 # source .venv/bin/activate
 
-# ثبت المتطلبات
+# Install dependencies
 pip install -r requirements.txt
 
-# شغل التطبيق
+# Run the application
 python main.py
 ```
 
-### وضع Portable
+### Portable Mode
 
-أنشئ ملف فارغ باسم `portable.flag` في جذر المشروع لحفظ البيانات في `./data/` بدلاً من `%APPDATA%/LumaGrab/`.
+Create an empty file named `portable.flag` in the project root to save data in `./data/` instead of `%APPDATA%/LumaGrab/`.
 
 ---
 
-## 🧪 الاختبار
+## 🧪 Testing
 
-يحتوي المشروع على **75 اختبار وحدة** covering جميع الطبقات:
+The project includes **75 unit tests** covering all layers:
 
 ```bash
-# شغل جميع الاختبارات
+# Run all tests
 python -m pytest tests/ -v
 
-# مع التغطية
+# Run with coverage
 pip install pytest-cov
 python -m pytest tests/ --cov=app --cov-report=html
 ```
 
 ---
 
-## 📁 هيكل المشروع
+## 📁 Project Structure
 
 ```
 LumaGrab/
-├── 📄 main.py                    # نقطة الدخول
-├── 📄 README.md                  # هذا الملف
-├── 📄 LICENSE                    # رخصة MIT
-├── 📄 pyproject.toml             # إعدادات المشروع
-├── 📄 requirements.txt           # تبعيات Python
+├── 📄 main.py                    # Application entry point
+├── 📄 README.md                  # This file (English)
+├── 📄 README.ar.md               # Arabic documentation
+├── 📄 LICENSE                    # MIT License
+├── 📄 pyproject.toml             # Project settings
+├── 📄 requirements.txt           # Python dependencies
+├── 📄 portable.flag              # Optional: enable Portable mode
 │
-├── 📁 app/                       # كود التطبيق
-│   ├── 📁 core/                  # المحركات والمنطق الأساسي
-│   ├── 📁 models/                # نماذج البيانات
-│   ├── 📁 ui/                    # واجهة المستخدم
-│   ├── 📁 i18n/                  # الترجمة (إنجليزي / عربي)
-│   └── 📁 utils/                 # دوال مساعدة
+├── 📁 app/                       # Application code
+│   ├── 📁 core/                  # Core engines and logic
+│   ├── 📁 models/                # Data models
+│   ├── 📁 ui/                    # User interface
+│   ├── 📁 i18n/                  # Translation (English / Arabic)
+│   └── 📁 utils/                 # Helper utilities
 │
-├── 📁 assets/                    # أيقونات، خطوط، أصوات، ffmpeg
-├── 📁 tests/                     # 75 اختبار وحدة
-├── 📁 docs/                      # التوثيق المعماري (14 ملف)
-├── 📁 build/                     # مخرجات التحزيم
-└── 📁 files/                     # yt-dlp + ffmpeg
+├── 📁 assets/                    # Icons, fonts, sounds, ffmpeg
+├── 📁 tests/                     # 75 unit tests
+├── 📁 docs/                      # Architectural documentation (14 files)
+├── 📁 build/                     # Packaging output
+└── 📁 files/                     # yt-dlp + ffmpeg binaries
 ```
 
 ---
 
-## 🗺️ خارطة الطريق
+## 🗺️ Roadmap
 
-| المرحلة | الاسم | الحالة | المحتوى |
-|---------|-------|--------|---------|
-| 1️⃣ | النواة | ✅ مكتملة | محرك + تحميل رابط واحد + واجهة بسيطة |
-| 2️⃣ | الطابور | ✅ مكتملة | تزامن + استئناف + محاولات + إعدادات |
-| 3️⃣ | المحتوى | ✅ مكتملة | قوائم + صور + حافظة + سحب وإفلات |
-| 4️⃣ | التجربة | ✅ مكتملة | لغات + RTL + مظاهر + سجل + إشعارات |
-| 5️⃣ | الإصدار | ✅ مكتملة | محدّث + تحزيم + Portable + اختبارات |
-
----
-
-## 🤝 المساهمة
-
-نرحب بالمساهمات! يرجى قراءة التوثيق في مجلد `docs/` قبل البدء:
-
-- 📖 `02-architecture.md` — التدفق المعماري
-- 📖 `03-project-structure.md` — هيكل المجلدات
-- 📖 `10-testing.md` — استراتيجية الاختبار
+| Phase | Name | Status | Content |
+|-------|------|--------|---------|
+| 1️⃣ | Core | ✅ Complete | Engine + single URL download + simple UI |
+| 2️⃣ | Queue | ✅ Complete | Concurrency + resume + retries + settings |
+| 3️⃣ | Content | ✅ Complete | Playlists + thumbnails + clipboard + drag & drop |
+| 4️⃣ | Experience | ✅ Complete | Languages + RTL + themes + history + notifications |
+| 5️⃣ | Release | ✅ Complete | Updater + packaging + Portable + tests |
 
 ---
 
-## 📄 الترخيص
+## 🤝 Contributing
 
-هذا المشروع مرخص تحت **رخصة MIT**. راجع ملف `LICENSE` للتفاصيل.
+Contributions are welcome! Please read the documentation in the `docs/` folder before contributing:
+
+- 📖 `02-architecture.md` — Architecture flow
+- 📖 `03-project-structure.md` — Folder structure
+- 📖 `10-testing.md` — Testing strategy
 
 ---
 
-## ⚖️ إشعار قانوني
+## 📄 License
 
-> ⚠️ LumaGrab مصمم لتحميل المحتوى الذي تملك حقوقه أو لديك إذن بتحميله. لا يدعم التطبيق كسر حماية DRM أو تجاوز تسجيل الدخول أو الاشتراكات المدفوعة. المستخدم مسؤول عن الالتزام بشروط خدمة المنصات وقوانين حقوق النشر السارية في بلده.
+This project is licensed under the **MIT License**. See the `LICENSE` file for details.
+
+---
+
+## ⚖️ Legal Notice
+
+> ⚠️ LumaGrab is designed to download content you own rights to or have permission to download. The application does not support DRM cracking or bypassing logins or paid subscriptions. The user is responsible for complying with platform Terms of Service and applicable copyright laws in their country.
 
 ---
 
 <p align="center">
-  <b>لصنع بمحبّة من قبل Billel Aggab</b> • 2026
+  <b>Made with ❤️ by Billel Aggab</b> • 2026
 </p>
 
 <p align="center">
