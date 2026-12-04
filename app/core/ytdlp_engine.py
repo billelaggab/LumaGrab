@@ -1,0 +1,237 @@
+"""تنفيذ yt-dlp كمحرك تحميل وتحليل (كمكتبة Python وليس CLI)."""
+
+from __future__ import annotations
+
+import threading
+from typing import Callable, Optional
+
+import yt_dlp
+
+from app.core.engine import (
+    AnalysisResult,
+    BaseEngine,
+    DownloadResult,
+    EngineHooks,
+)
+from app.models.download_task import (
+    DownloadTask,
+    ErrorInfo,
+    ErrorKind,
+    TaskState,
+    VideoKind,
+)
+
+
+class _Cancel(Exception):
+    """استثناء داخلي للإيقاف المؤقت أو الإلغاء."""
+
+
+class YtDlpEngine(BaseEngine):
+    """محرك تحميل basado على yt_dlp.YoutubeDL."""
+
+    def __init__(self) -> None:
+        self._cancel_flag = threading.Event()
+        self._current_task_id: Optional[str] = None
+        self._downloaded_by_file: dict[str, int] = {}  # filename -> bytes
+        self._total_expected: Optional[int] = None
+
+    # ------------------------------------------------------------------
+    # تحليل
+    # ------------------------------------------------------------------
+    def analyze(self, opts) -> AnalysisResult:  # type: ignore[override]
+        """تحليل الرابط واستخراج الميتاداتا."""
+
+        self._cancel_flag.clear()
+        ydl_opts = {
+            "quiet": True,
+            "no_warnings": True,
+            "extract_flat": "in_playlist" if opts.extract_flat_playlist else False,
+            "writethumbnail": False,
+        }
+
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(opts.url, download=False)
+        except Exception as exc:  # pragma: no cover - depends on network
+            return AnalysisResult(
+                url=opts.url,
+                title="",
+                platform="غير معروفة",
+                kind=VideoKind.VIDEO,
+                error=str(exc),
+            )
+
+        return self._info_to_analysis(info, opts)
+
+    def _info_to_analysis(self, info: dict, opts) -> AnalysisResult:
+        """تحويل معلومات yt-dlp إلى AnalysisResult."""
+
+        entries = info.get("entries") or []
+        is_playlist = info.get("_type") == "playlist" or len(entries) > 1
+
+        heights: list[int] = []
+        fps_values: list[int] = []
+        for f in info.get("formats", []) or []:
+            h = f.get("height")
+            if h and h not in heights:
+                heights.append(h)
+            fr = f.get("fps")
+            if fr and fr not in fps_values:
+                fps_values.append(fr)
+        heights.sort(reverse=True)
+        fps_values.sort(reverse=True)
+
+        thumbnail_url = info.get("thumbnail")
+        duration = info.get("duration")
+
+        return AnalysisResult(
+            url=opts.url,
+            title=info.get("title", ""),
+            platform=info.get("extractor_key", "غير معروفة"),
+            kind=VideoKind.VIDEO,  # يتم تحسينه في url_analyzer
+            duration=duration,
+            thumbnail_url=thumbnail_url,
+            available_heights=heights,
+            available_fps=fps_values,
+            is_playlist=is_playlist,
+            playlist_count=len(entries) if entries else None,
+            entries=[
+                {
+                    "title": e.get("title", ""),
+                    "id": e.get("id", ""),
+                    "url": e.get("url", ""),
+                    "thumbnail": e.get("thumbnail"),
+                }
+                for e in entries
+            ],
+        )
+
+    # ------------------------------------------------------------------
+    # تحميل
+    # ------------------------------------------------------------------
+    def download(self, task: DownloadTask, hooks: EngineHooks) -> DownloadResult:  # type: ignore[override]
+        """تنفيذ تحميل مهمة باستخدام yt-dlp."""
+
+        self._cancel_flag.clear()
+        self._current_task_id = task.id
+        self._downloaded_by_file = {}
+        self._total_expected = None
+
+        from app.core.format_builder import build_ytdlp_opts
+        from app.utils.paths import archive_path, ffmpeg_path
+
+        ffmpeg = ffmpeg_path()
+        ffmpeg_location = str(ffmpeg) if ffmpeg else None
+
+        ydl_opts = build_ytdlp_opts(
+            task=task,
+            settings=hooks,  # type: ignore[arg-type]  # hooks carries settings in practice
+            ffmpeg_location=ffmpeg_location,
+            per_task_ratelimit=0,
+            archive_path=str(archive_path()),
+        )
+
+        # ربط progress hook مع تتبع التقدم المجمّع
+        original_progress = ydl_opts["progress_hooks"][0]
+
+        def progress_hook(d: dict) -> None:
+            if self._cancel_flag.is_set():
+                raise _Cancel()
+            original_progress(d)
+
+        ydl_opts["progress_hooks"] = [progress_hook]
+
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                ydl.download([task.url])
+        except _Cancel:
+            # الإيقاف المؤقت: إبقاء .part، الإلغاء: حذف الملفات المؤقتة
+            # يتم التمييز من قبل QueueManager عبر حالة المهمة
+            return DownloadResult(
+                task_id=task.id,
+                output_path=None,
+                success=False,
+                error=ErrorInfo(
+                    kind=ErrorKind.UNKNOWN,
+                    message="تم إيقاف التحميل",
+                    detail="تم الإلغاء من قبل المستخدم",
+                    retryable=False,
+                ),
+            )
+        except yt_dlp.utils.DownloadError as exc:
+            return DownloadResult(
+                task_id=task.id,
+                output_path=None,
+                success=False,
+                error=self._classify_error(str(exc)),
+            )
+        except Exception as exc:  # pragma: no cover
+            return DownloadResult(
+                task_id=task.id,
+                output_path=None,
+                success=False,
+                error=ErrorInfo(
+                    kind=ErrorKind.UNKNOWN,
+                    message=str(exc),
+                    detail=str(exc),
+                    retryable=True,
+                ),
+            )
+
+        return DownloadResult(
+            task_id=task.id,
+            output_path=task.output_path,
+            success=True,
+        )
+
+    def cancel(self) -> None:
+        """يطلب إلغاء التحميل الحالي (يُرفع استثناء في progress_hook)."""
+
+        self._cancel_flag.set()
+
+    # ------------------------------------------------------------------
+    # مساعدة داخلية
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _classify_error(message: str) -> ErrorInfo:
+        """يصنف رسالة خطأ yt-dlp إلى ErrorKind."""
+
+        msg = message.lower()
+
+        if "drm" in msg or "protected" in msg:
+            kind = ErrorKind.DRM
+            retryable = False
+        elif "geo-restricted" in msg or "not available in your country" in msg:
+            kind = ErrorKind.UNAVAILABLE
+            retryable = False
+        elif "sign in" in msg or "login required" in msg:
+            kind = ErrorKind.AUTH_REQUIRED
+            retryable = False
+        elif "unavailable" in msg or "removed" in msg or "deleted" in msg or "private" in msg:
+            kind = ErrorKind.UNAVAILABLE
+            retryable = False
+        elif "unsupported" in msg or "no video found" in msg:
+            kind = ErrorKind.UNSUPPORTED
+            retryable = False
+        elif "429" in msg or "rate limit" in msg or "too many requests" in msg:
+            kind = ErrorKind.RATE_LIMITED
+            retryable = True
+        elif "no space" in msg or "permission" in msg or "disk" in msg:
+            kind = ErrorKind.DISK
+            retryable = False
+        elif "ffmpeg" in msg or "postprocess" in msg:
+            kind = ErrorKind.FFMPEG
+            retryable = False
+        elif "network" in msg or "timeout" in msg or "connection" in msg or "5xx" in msg or any(f" {code} " in f" {msg} " for code in range(500, 600)):
+            kind = ErrorKind.NETWORK
+            retryable = True
+        else:
+            kind = ErrorKind.UNKNOWN
+            retryable = True
+
+        return ErrorInfo(
+            kind=kind,
+            message=message,
+            detail=message,
+            retryable=retryable,
+        )

@@ -1,0 +1,33 @@
+[project]
+name = "lumagrab"
+version = "0.1.0"
+description = "Desktop video downloader built on yt-dlp, ffmpeg and PySide6"
+requires-python = ">=3.10"
+authors = [{ name = "Billel Aggab" }]
+license = { text = "MIT" }
+
+[project.dependencies]
+PySide6 = ">=6.6.0"
+yt-dlp = ">=2025.1.1"
+mutagen = ">=1.47.0"
+requests = ">=2.31.0"
+platformdirs = ">=4.2.0"
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*", "tests*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true

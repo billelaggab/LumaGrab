@@ -1,0 +1,78 @@
+# LumaGrab - Git Ignore
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# --- Virtual environments ---
+.venv/
+venv/
+ENV/
+env/
+.venv/
+
+# --- PyInstaller ---
+*.spec
+*.exe
+*.dll
+*.manifest
+
+# --- IDE ---
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Thumbs
+Thumbs.db
+
+# --- Testing ---
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# --- LumaGrab user data (runtime) ---
+data/
+*.db
+*.db-shm
+*.db-wal
+settings.json
+archive.txt
+cookies/
+cache/
+logs/
+ytdlp_update/
+
+# --- Temporary files ---
+*.tmp
+*.part
+*.ytdl
+
+# --- Portable flag (user-specific) ---
+portable.flag
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Logs ---
+*.log
