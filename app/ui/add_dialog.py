@@ -20,7 +20,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from app.core.url_analyzer import URLAnalysis, analyze_url, analysis_to_result
+from app.core.engine import AnalysisResult, EngineHooks
+from app.core.ytdlp_engine import YtDlpEngine
 from app.i18n.translator import Translator
 from app.models.download_task import DownloadTask, TaskState, VideoKind
 from app.utils.helpers import format_seconds
@@ -37,17 +38,31 @@ class AddResult:
 class AnalyzeThread(QThread):
     """خيط تحليل الروابط دون تجميد الواجهة."""
 
-    finished_signal = Signal(list)  # قائمة النتائج
+    finished_signal = Signal(list)  # قائمة النتائج (AnalysisResult)
 
     def __init__(self, urls: list[str], parent=None) -> None:
         super().__init__(parent)
         self.urls = urls
+        self.engine = YtDlpEngine()
 
     def run(self) -> None:
-        results = []
+        results: list[AnalysisResult] = []
         for url in self.urls:
-            analysis = analyze_url(url)
-            results.append(analysis)
+            try:
+                from app.core.engine import AnalyzeOptions
+
+                result = self.engine.analyze(AnalyzeOptions(url=url))
+                results.append(result)
+            except Exception:
+                # في حال الفشل، ننشئ نتيجة أساسية
+                results.append(
+                    AnalysisResult(
+                        url=url,
+                        title="",
+                        platform="غير معروفة",
+                        kind=VideoKind.VIDEO,
+                    )
+                )
         self.finished_signal.emit(results)
 
 
@@ -59,7 +74,7 @@ class AddDialog(QDialog):
         self.translator = translator
         self.setWindowTitle(self.translator.tr("add.title"))
         self.setMinimumWidth(600)
-        self._analyses: list[URLAnalysis] = []
+        self._analyses: list[AnalysisResult] = []
 
         self._build_ui()
 
@@ -159,7 +174,7 @@ class AddDialog(QDialog):
         self._thread.finished_signal.connect(self._on_analyzed)
         self._thread.start()
 
-    def _on_analyzed(self, analyses: list[URLAnalysis]) -> None:
+    def _on_analyzed(self, analyses: list[AnalysisResult]) -> None:
         self._analyses = analyses
         self.analyze_btn.setEnabled(True)
         self.analyze_btn.setText(self.translator.tr("add.analyze"))
@@ -176,7 +191,7 @@ class AddDialog(QDialog):
             row = self._preview_row(analysis)
             self.preview_list.addLayout(row)
 
-    def _preview_row(self, analysis: URLAnalysis) -> QHBoxLayout:
+    def _preview_row(self, analysis: AnalysisResult) -> QHBoxLayout:
         row = QHBoxLayout()
 
         # الأيقونة / النوع
