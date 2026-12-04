@@ -26,10 +26,10 @@ def main() -> int:
     app.setApplicationVersion("0.1.0")
     app.setStyle("Fusion")
 
-    # تحميل الخط العربي إن وُجد
+    # تحميل الخط العربي وتطبيقه على واجهة التطبيق
     try:
-        from PySide6.QtGui import QFontDatabase
-        # ניסיון تحميل أي خط عربي متاح (أولوية لـ Tajawal، بديل Cairo)
+        from PySide6.QtGui import QFontDatabase, QFont
+        # تحميل أي خط عربي متاح (أولوية لـ Tajawal، بديل Cairo)
         arabic_fonts = [
             resource_path("fonts/Tajawal-Regular.ttf"),
             resource_path("fonts/Tajawal-Medium.ttf"),
@@ -39,8 +39,13 @@ def main() -> int:
         ]
         for font_path in arabic_fonts:
             if font_path.exists():
-                QFontDatabase.addApplicationFont(str(font_path))
-                break
+                font_id = QFontDatabase.addApplicationFont(str(font_path))
+                if font_id != -1:
+                    families = QFontDatabase.applicationFontFamilies(font_id)
+                    if families:
+                        # تطبيق الخط على التطبيق بالكامل
+                        app.setFont(QFont(families[0], 10))
+                        break
     except Exception:
         pass
 
