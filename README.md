@@ -2,183 +2,183 @@
 
 > **"Grab the Light. Keep the Moment."**
 
-برنامج سطح مكتب لتحميل الفيديوهات والصوتيات من المنصات المدعومة عبر `yt-dlp`، مع معالجة الوسائط عبر `ffmpeg`. يتميز بواجهة ثنائية اللغة (الإنجليزية الأساسية، والعربية RTL) ومظهرين (فاتح/داكن) وإدارة متقدمة للطابور.
+Desktop application for downloading videos and audio from platforms supported via `yt-dlp`, with media processing via `ffmpeg`. Features a bilingual interface (English LTR / Arabic RTL), Light/Dark/System themes, and advanced download queue management.
 
 ---
 
-## ما هو LumaGrab؟
+## What is LumaGrab?
 
-تطبيق سطح مكتب بسيط وموثوق لتحميل المحتوى المرئي والصوتي من منصات مثل YouTube وInstagram وTikTok وغيرها من المنصات المدعومة بواسطة `yt-dlp`. يُستخدم `yt-dlp` كمكتبة Python (وليس كأمر CLI)، و`ffmpeg` لمعالجة الوسائط (دمج، استخراج صوت، ترجمات، إلخ).
+A simple and reliable desktop application for downloading video and audio content from platforms supported by `yt-dlp` such as YouTube, Instagram, TikTok, and others. Uses `yt-dlp` as a Python library (not as a CLI command), and `ffmpeg` for media processing (merging, audio extraction, subtitles, etc.).
 
 ---
 
-## حالة المشروع
+## Project Status
 
-| المرحلة | الاسم | المحتوى | الحالة |
+| Phase | Name | Content | Status |
 |---|---|---|---|
-| 1 | النواة | محرك + تحميل رابط واحد + واجهة بسيطة | ✅ مكتملة |
-| 2 | الطابور | تزامن + استئناف + محاولات + إعدادات + حفظ الطابور | ✅ مكتملة |
-| 3 | المحتوى | قوائم + صور + حافظة + سحب وإفلات + جودات + صوت + ترجمات | ✅ مكتملة |
-| 4 | التجربة | لغات + RTL + مظاهر + سجل + إشعارات + tray | ✅ مكتملة |
-| 5 | الإصدار | محدّث + تحزيم + Portable + اختبارات شاملة | ✅ مكتملة |
+| 1 | Core | Engine + single URL download + simple UI | ✅ Complete |
+| 2 | Queue | Concurrency + resume + retries + settings + queue persistence | ✅ Complete |
+| 3 | Content | Playlists + thumbnails + clipboard + drag & drop + qualities + audio + subtitles | ✅ Complete |
+| 4 | Experience | Languages + RTL + themes + history + notifications + tray | ✅ Complete |
+| 5 | Release | Updater + packaging + Portable + comprehensive tests | ✅ Complete |
 
 ---
 
-## الميزات
+## Features
 
-### التحميل
-- ✅ فيديو منفرد أو قائمة تشغيل كاملة، مع اختيار عناصر محددة منها
-- ✅ لصق عدة روابط دفعة واحدة
-- ✅ رابط مباشر (Direct Link) عبر محرك HTTP مستقل مع دعم `Range` واستئناف `.part`
-- ✅ سحب وإفلات الروابط على النافذة
-- ✅ كشف الرابط من الحافظة مع نافذة معاينة قبل الإضافة
-- ✅ عرض الصور المصغرة (تحميل كسول مع كاش)
-- ✅ اختيار مجلد الحفظ، عام ولكل مهمة
-- ✅ منع التكرار (`download_archive`)
+### Download
+- ✅ Individual video or full playlist, with selective item selection
+- ✅ Paste multiple URLs at once
+- ✅ Direct Link via independent HTTP engine with Range/.part resume support
+- ✅ Drag and drop URLs onto the window
+- ✅ Clipboard link detection with preview window before adding
+- ✅ Thumbnail display (lazy loading with cache)
+- ✅ Choose save folder, global and per-task
+- ✅ Prevent duplicates (`download_archive`)
 
-### الجودة والصيغة
-- ✅ الجودة: Best / 4K / 1440p / 1080p / 720p / 480p / 360p / صوت فقط
-- ✅ معدل الإطارات: Original / 24 / 30 / 60 (اختيار ستريم دون إعادة ترميز)
-- ✅ تحويل FPS فعلي اختياري (بطيء، مع تحذير)
-- ✅ الحاوية: MP4 / MKV
-- ✅ استخراج الصوت: MP3 / M4A / WAV / FLAC
-- ✅ تضمين الصورة المصغرة والميتاداتا
-- ✅ الترجمات: `.srt` / `.vtt`، يدوية وتلقائية
+### Quality and Format
+- ✅ Quality: Best / 4K / 1440p / 1080p / 720p / 480p / 360p / Audio only
+- ✅ Frame rate: Original / 24 / 30 / 60 (stream selection without re-encoding)
+- ✅ Optional actual FPS conversion (slow, with warning)
+- ✅ Container: MP4 / MKV
+- ✅ Audio extraction: MP3 / M4A / WAV / FLAC
+- ✅ Embed thumbnail and metadata
+- ✅ Subtitles: `.srt` / `.vtt`, manual and automatic
 
-### إدارة التحميلات
-- ✅ عدد تحميلات متزامنة يحدده المستخدم، والباقي في الانتظار
-- ✅ تحديد سرعة التحميل (يُقسم على النشطة)
-- ✅ استئناف التحميلات المقطوعة
-- ✅ إعادة المحاولة التلقائية (الافتراضي 3)
-- ✅ إيقاف مؤقت / استئناف / إلغاء / إعادة محاولة يدوية
-- ✅ مسح المكتملة بزر واحد
-- ✅ حفظ الطابور واستعادته بعد الإغلاق أو الانهيار
-- ✅ فتح الملف / فتح المجلد بعد الاكتمال
+### Download Management
+- ✅ User-defined concurrent downloads, rest queued
+- ✅ Speed limit (divided among active downloads)
+- ✅ Resume interrupted downloads
+- ✅ Automatic retry (default 3)
+- ✅ Pause / Resume / Cancel / Manual retry
+- ✅ Clear completed with one button
+- ✅ Save queue and restore after shutdown or crash
+- ✅ Open file / Open folder after completion
 
-### الواجهة
-- ✅ الإنجليزية LTR والعربية RTL مع تبديل فوري (لا حاجة لإعادة التشغيل)
-- ✅ المظهر: فاتح / داكن / حسب النظام (مع دعم التغيير الحي لـ "نظام")
-- ✅ إشعار سطح مكتب وصوت عند الاكتمال
-- ✅ التصغير إلى أيقونة النظام
-- ✅ سجل التحميلات مع بحث
+### Interface
+- ✅ English LTR and Arabic RTL with instant switching (no restart required)
+- ✅ Themes: Light / Dark / System
+- ✅ Desktop notification and sound on completion
+- ✅ Minimize to system tray
+- ✅ Download history with search
 
-### متقدم
-- ✅ الكوكيز (`cookies.txt` أو من المتصفح)
+### Advanced
+- ✅ Cookies (`cookies.txt` or from browser)
 - ✅ Proxy
-- ✅ قالب تسمية مخصص
-- ✅ تحديث `yt-dlp` من داخل التطبيق دون إعادة تحزيم
-- ✅ الإطفاء بعد الانتهاء (اختياري)
+- ✅ Custom filename template
+- ✅ yt-dlp auto-update from within the app
+- ✅ Shutdown when done (optional)
 
 ---
 
-## التقنيات المستخدمة
+## Technologies Used
 
-| الطبقة | التقنية |
+| Layer | Technology |
 |---|---|
-| اللغة | Python 3.10+ |
-| الواجهة | PySide6 (Qt 6) |
-| محرك التحميل | yt-dlp (كمكتبة Python) |
-| معالجة الوسائط | ffmpeg (ملف تنفيذي خارجي) |
-| التخزين | SQLite (التاريخ والطابور) + JSON (الإعدادات) |
-| وسم الصوت | mutagen |
-| HTTP المباشر | requests |
-| الإشعارات | QSystemTrayIcon + QSoundEffect |
+| Language | Python 3.10+ |
+| UI | PySide6 (Qt 6) |
+| Download Engine | yt-dlp (Python library) |
+| Media Processing | ffmpeg (external executable) |
+| Storage | SQLite (history + queue) + JSON (settings) |
+| Audio Tagging | mutagen |
+| Direct HTTP | requests |
+| Notifications | QSystemTrayIcon + QSoundEffect |
 
 ---
 
-## المتطلبات الأساسية
+## Requirements
 
-| المكوّن | الإصدار |
+| Component | Version |
 |---|---|
-| Python | 3.10 أو أحدث |
-| PySide6 | 6.6 أو أحدث |
-| yt-dlp | 2025.1.1 أو أحدث |
-| ffmpeg | ملف تنفيذي خارجي (في PATH أو `assets/bin/`) |
+| Python | 3.10 or newer |
+| PySide6 | 6.6 or newer |
+| yt-dlp | 2025.1.1 or newer |
+| ffmpeg | External executable (in PATH or `assets/bin/`) |
 
 ---
 
-## التثبيت والتشغيل
+## Installation and Usage
 
-### من المصدر (للتطوير)
+### From Source (Development)
 
 ```bash
-#进入 إلى مجلد المشروع
+# Navigate to project directory
 cd LumaGrab
 
-# إنشاء بيئة افتراضية
+# Create virtual environment
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1   # على Windows
-# أو: source .venv/bin/activate  # على Linux/macOS
+.\.venv\Scripts\Activate.ps1   # Windows
+# or: source .venv/bin/activate  # Linux/macOS
 
-# تثبيت المتطلبات
+# Install requirements
 pip install -r requirements.txt
 
-# تشغيل التطبيق
+# Run application
 python main.py
 ```
 
-### تشغيل الاختبارات
+### Running Tests
 
-المشروع يتضمن **75 اختبار وحدة** تغطي جميع الطبقات:
+The project includes **75 unit tests** covering all layers:
 
 ```bash
-# تشغيل جميع الاختبارات
+# Run all tests
 python -m pytest tests/ -v
 
-# تشغيل مع التغطية
+# Run with coverage
 pip install pytest-cov
 python -m pytest tests/ --cov=app --cov-report=html
 ```
 
-### وضع Portable
+### Portable Mode
 
-أنشئ ملف فارغ باسم `portable.flag` في جذر المشروع (بجانب الملف التنفيذي) لحفظ كل البيانات في مجلد `./data/` بدلاً من `%APPDATA%/LumaGrab/`.
+Create an empty file named `portable.flag` in the project root (next to the executable) to save all data in `./data/` instead of `%APPDATA%/LumaGrab/`.
 
 ---
 
-## هيكل المشروع
+## Project Structure
 
 ```
 LumaGrab/
-├── main.py                    # نقطة الدخول للتطبيق
-├── README.md                  # هذا الملف
-├── LICENSE                    # رخصة MIT
-├── pyproject.toml             # إعدادات المشروع والتبعيات
-├── requirements.txt           # تبعيات Python
-├── portable.flag              # choix: تفعيل وضع Portable (اختياري)
+├── main.py                    # Application entry point
+├── README.md                  # This file
+├── LICENSE                    # MIT License
+├── pyproject.toml             # Project settings and dependencies
+├── requirements.txt           # Python dependencies
+├── portable.flag              # Optional: enable Portable mode
 │
 ├── app/
 │   ├── __init__.py
-│   ├── config.py              # ثوابت وإعدادات عامة
+│   ├── config.py              # Global constants and settings
 │   ├── models/
 │   │   ├── __init__.py
-│   │   ├── download_task.py   # نماذج المهام، الحالات، الأخطاء
-│   │   └── app_settings.py    # نموذج إعدادات التطبيق
+│   │   ├── download_task.py   # Task models, states, errors
+│   │   └── app_settings.py    # App settings model
 │   ├── core/
 │   │   ├── __init__.py
-│   │   ├── engine.py          # واجهة المحرك المجردة (BaseEngine)
-│   │   ├── ytdlp_engine.py    # محرك yt-dlp (تحليل + تحميل + إلغاء)
-│   │   ├── direct_downloader.py # تحميل الروابط المباشرة مع استئناف
-│   │   ├── url_analyzer.py    # تصنيف الروابط (فيديو/ريلز/قائمة/مباشر)
-│   │   ├── format_builder.py  # بناء خيارات تنسيق yt-dlp
-│   │   ├── ffmpeg_utils.py    # كشف ffmpeg وتحويل FPS
-│   │   ├── queue_manager.py   # مدير الطابور والتزامن والمحاولات
-│   │   ├── history.py         # قاعدة بيانات SQLite (تاريخ + طابور)
-│   │   ├── settings_manager.py # مدير الإعدادات JSON مع транзакشن
-│   │   ├── clipboard.py       # مراقب الحافظة
-│   │   ├── thumbnail_cache.py # كاش الصور المصغرة
-│   │   └── updater.py         # محدّث yt-dlp مستقل
+│   │   ├── engine.py          # Abstract engine interface (BaseEngine)
+│   │   ├── ytdlp_engine.py    # yt-dlp engine (analyze + download + cancel)
+│   │   ├── direct_downloader.py # Direct download with resume
+│   │   ├── url_analyzer.py    # URL classification (video/reel/playlist/direct)
+│   │   ├── format_builder.py  # Build yt-dlp format options
+│   │   ├── ffmpeg_utils.py    # ffmpeg detection and FPS conversion
+│   │   ├── queue_manager.py   # Queue manager, concurrency, retries
+│   │   ├── history.py         # SQLite database (history + queue)
+│   │   ├── settings_manager.py # Settings manager with atomic writes
+│   │   ├── clipboard.py       # Clipboard monitor
+│   │   ├── thumbnail_cache.py # Thumbnail cache
+│   │   └── updater.py         # Independent yt-dlp updater
 │   ├── ui/
 │   │   ├── __init__.py
-│   │   ├── main_window.py     # النافذة الرئيسية
-│   │   ├── add_dialog.py      # نافذة إضافة وتحليل الروابط
-│   │   ├── playlist_dialog.py # اختيار عناصر قائمة التشغيل
-│   │   ├── download_item.py   # عنصر تحميل واحد في القائمة
-│   │   ├── settings_dialog.py # نافذة الإعدادات
-│   │   ├── history_dialog.py  # سجل التحميلات
-│   │   ├── tray_icon.py       # أيقونة شريط النظام
-│   │   ├── notification.py    # الإشعارات والصوت
-│   │   ├── theme_manager.py   # مدير المظاهر (فاتح/داكن/نظام)
+│   │   ├── main_window.py     # Main window
+│   │   ├── add_dialog.py      # Add and analyze URLs dialog
+│   │   ├── playlist_dialog.py # Playlist item selection dialog
+│   │   ├── download_item.py   # Single download item in list
+│   │   ├── settings_dialog.py # Settings dialog
+│   │   ├── history_dialog.py  # Download history dialog
+│   │   ├── tray_icon.py       # System tray icon
+│   │   ├── notification.py    # Notifications and sound
+│   │   ├── theme_manager.py   # Theme manager (Light/Dark/System)
 │   │   ├── widgets/
 │   │   │   ├── __init__.py
 │   │   │   ├── thumbnail_label.py
@@ -186,39 +186,39 @@ LumaGrab/
 │   │   │   └── speed_progress_bar.py
 │   │   └── styles/
 │   │       ├── __init__.py
-│   │       ├── base.qss.tpl   # قالب QSS
-│   │       └── tokens.py      # قاموس الألوان
+│   │       ├── base.qss.tpl   # QSS template
+│   │       └── tokens.py      # Color dictionary
 │   ├── i18n/
 │   │   ├── __init__.py
-│   │   ├── translator.py      # مترجم مع دعم الجمع (CLDR) وRTL
-│   │   ├── en.json            # النصوص بالإنجليزية
-│   │   └── ar.json            # النصوص بالعربية
+│   │   ├── translator.py      # Translator with CLDR plurals and RTL
+│   │   ├── en.json            # English texts
+│   │   └── ar.json            # Arabic texts
 │   └── utils/
 │       ├── __init__.py
-│       ├── helpers.py         # تنسيق الحجم/الوقت/السرعة
-│       ├── paths.py           # مسارات البيانات والموارد
-│       └── platform_detect.py # كشف المنصة من الرابط
+│       ├── helpers.py         # Format size/time/speed helpers
+│       ├── paths.py           # Data and resource paths
+│       └── platform_detect.py # Platform detection from URL
 │
 ├── assets/
-│   ├── icons/                 # أيقونات التطبيق
-│   ├── fonts/                 # الخطوط (Cairo/Tajawal للعربية)
-│   ├── sounds/                # أصوات الإشعارات
+│   ├── icons/                 # Application icons
+│   ├── fonts/                 # Fonts (Cairo/Tajawal for Arabic)
+│   ├── sounds/                # Notification sounds
 │   └── bin/                   # ffmpeg.exe
 │
 ├── tests/
 │   ├── __init__.py
-│   ├── test_format_builder.py     # بناء تنسيق yt-dlp
-│   ├── test_helpers.py            # دوال المساعدة
-│   ├── test_i18n_keys.py          # تطابق مفاتيح الترجمة
-│   ├── test_url_analyzer.py       # تصنيف الروابط
-│   ├── test_queue_manager.py      # مدير الطابور (محرك مزيّف)
-│   ├── test_playlist_dialog.py    # نافذة اختيار قائمة التشغيل
-│   ├── test_thumbnail_cache.py    # كاش الصور المصغرة
-│   ├── test_clipboard.py          # مراقب الحافظة
-│   ├── test_direct_downloader.py  # تحميل الروابط المباشرة
-│   ├── test_error_classifier.py   # تصنيف أخطاء yt-dlp
-│   ├── test_translator.py         # نظام الترجمة (i18n)
-│   └── test_theme_manager.py      # مدير المظاهر
+│   ├── test_format_builder.py     # yt-dlp format building
+│   ├── test_helpers.py            # Helper functions
+│   ├── test_i18n_keys.py          # Translation key matching
+│   ├── test_url_analyzer.py       # URL classification
+│   ├── test_queue_manager.py      # Queue manager (fake engine)
+│   ├── test_playlist_dialog.py    # Playlist selection dialog
+│   ├── test_thumbnail_cache.py    # Thumbnail cache
+│   ├── test_clipboard.py          # Clipboard monitor
+│   ├── test_direct_downloader.py  # Direct download
+│   ├── test_error_classifier.py   # yt-dlp error classification
+│   ├── test_translator.py         # Translation system (i18n)
+│   └── test_theme_manager.py      # Theme manager
 │
 ├── docs/
 │   ├── 01-overview.md
@@ -236,51 +236,51 @@ LumaGrab/
 │   ├── 13-roadmap.md
 │   └── README.md
 │
-├── build/                     # مخرجات التحزيم
+├── build/                     # Packaging output
 └── files/
-    ├── yt-dlp-master.zip      # مكتبة yt-dlp
-    └── ffmpeg-git-essentials.7z # بناء ffmpeg
+    ├── yt-dlp-master.zip      # yt-dlp library
+    └── ffmpeg-git-essentials.7z # ffmpeg build
 ```
 
 ---
 
-## نتائج الاختبار
+## Test Results
 
 ```
 75 passed, 26 warnings in ~25 seconds
 ```
 
-جميع الاختبارات ناجحة وتغطي:
-- بناء خيارات تنسيق yt-dlp (الجودة، FPS، الحاوية)
-- دوال المساعدة (تنسيق الحجم، الوقت، السرعة، تنظيف أسماء الملفات)
-- نظام الترجمة (الإنجليزية/العربية، دعم الجمع CLDR، المتغيرات)
-- تحليل الروابط (فيديو، ريلز، قائمة تشغيل، رابط مباشر)
-- مدير الطابور (الحد الأقصى للتزامن، آلة الحالات، المحاولات، الاستعادة)
-- نافذة اختيار قائمة التشغيل
-- كاش الصور المصغرة
-- مراقب الحافظة
-- محمل الروابط المباشرة (التنصيب الكامل، الاستئناف، الفشل)
-- تصنيف أخطاء yt-dlp إلى ErrorKind
-- مدير المظاهر (فاتح/داكن/نظام، توليد QSS)
-- محدث yt-dlp (مقارنة الإصدارات، الفحص، SHA-256، التراجع)
+All tests pass and cover:
+- yt-dlp format building (quality, FPS, container)
+- Helper functions (format size, time, speed, filename sanitization)
+- Translation system (English/Arabic, CLDR plurals, variables)
+- URL classification (video, reel, playlist, direct link)
+- Queue manager (max concurrent, state machine, retries, recovery)
+- Playlist selection dialog
+- Thumbnail cache
+- Clipboard monitor
+- Direct downloader (full download, resume, failure)
+- yt-dlp error classification to ErrorKind
+- Theme manager (Light/Dark/System, QSS generation)
+- yt-dlp updater (version comparison, check, SHA-256, revert)
 
 ---
 
-## المساهمة
+## Contributing
 
-نرحب بالمساهمات! يرجى قراءة التوثيق في مجلد `docs/` قبل البدء في المساهمة، خاصة:
-- `02-architecture.md` — التدفق المعماري والطبقات والخيوط
-- `03-project-structure.md` — هيكل المجلدات ومسؤولية كل ملف
-- `10-testing.md` — استراتيجية الاختبار
-
----
-
-## الترخيص
-
-هذا المشروع مرخص تحت رخصة MIT. راجع ملف `LICENSE` للتفاصيل.
+Contributions are welcome! Please read the documentation in the `docs/` folder before contributing, especially:
+- `02-architecture.md` — Architecture flow, layers, and threads
+- `03-project-structure.md` — Folder structure and file responsibilities
+- `10-testing.md` — Testing strategy
 
 ---
 
-## إشعار قانوني
+## License
 
-LumaGrab مصمم لتحميل المحتوى الذي تملك حقوقه أو لديك إذن بتحميله. لا يدعم التطبيق كسر حماية DRM أو تجاوز تسجيل الدخول أو الاشتراكات المدفوعة. المستخدم مسؤول عن الالتزام بشروط خدمة المنصات وقوانين حقوق النشر السارية في بلده.
+This project is licensed under the **MIT License**. See the `LICENSE` file for details.
+
+---
+
+## Legal Notice
+
+LumaGrab is designed to download content you own rights to or have permission to download. The application does not support DRM cracking (Netflix, etc.) or bypassing logins or paid subscriptions. The user is responsible for complying with platform Terms of Service and applicable copyright laws in their country.
