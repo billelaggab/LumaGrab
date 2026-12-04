@@ -132,6 +132,7 @@ class AddDialog(QDialog):
         self.save_dir_edit.setPlaceholderText("مجلد الحفظ...")
         save_row.addWidget(self.save_dir_edit)
         self.browse_btn = QPushButton(self.translator.tr("common.browse"))
+        self.browse_btn.clicked.connect(self._browse_folder)
         save_row.addWidget(self.browse_btn)
         layout.addLayout(save_row)
 
@@ -173,6 +174,16 @@ class AddDialog(QDialog):
         self._thread = AnalyzeThread(urls)
         self._thread.finished_signal.connect(self._on_analyzed)
         self._thread.start()
+
+    def _browse_folder(self) -> None:
+        from PySide6.QtWidgets import QFileDialog
+        folder = QFileDialog.getExistingDirectory(
+            self,
+            self.translator.tr("add.save_dir"),
+            self.save_dir_edit.text() or "",
+        )
+        if folder:
+            self.save_dir_edit.setText(folder)
 
     def _on_analyzed(self, analyses: list[AnalysisResult]) -> None:
         self._analyses = analyses
