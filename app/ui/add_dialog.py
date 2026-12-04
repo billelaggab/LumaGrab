@@ -57,7 +57,7 @@ class AddDialog(QDialog):
     def __init__(self, translator: Translator, parent=None) -> None:
         super().__init__(parent)
         self.translator = translator
-        self.setWindowTitle(translator.tr("add.title"))
+        self.setWindowTitle(self.translator.tr("add.title"))
         self.setMinimumWidth(600)
         self._analyses: list[URLAnalysis] = []
 
@@ -67,21 +67,21 @@ class AddDialog(QDialog):
         layout = QVBoxLayout(self)
 
         # حقل الروابط
-        layout.addWidget(self._label(translator.tr("add.url_placeholder"), bold=True))
+        layout.addWidget(self._label(self.translator.tr("add.url_placeholder"), bold=True))
         self.url_edit = QTextEdit()
         self.url_edit.setPlaceholderText("https://example.com/video\nhttps://example.com/playlist")
         self.url_edit.setFixedHeight(100)
         layout.addWidget(self.url_edit)
 
         btn_row = QHBoxLayout()
-        self.analyze_btn = QPushButton(translator.tr("add.analyze"))
+        self.analyze_btn = QPushButton(self.translator.tr("add.analyze"))
         self.analyze_btn.clicked.connect(self._analyze)
         btn_row.addWidget(self.analyze_btn)
         btn_row.addStretch()
         layout.addLayout(btn_row)
 
         # نتائج المعاينة (تُملأ بعد التحليل)
-        self.preview_group = QGroupBox(translator.tr("add.title"))
+        self.preview_group = QGroupBox(self.translator.tr("add.title"))
         self.preview_group.setVisible(False)
         preview_layout = QVBoxLayout(self.preview_group)
 
@@ -90,33 +90,33 @@ class AddDialog(QDialog):
         layout.addWidget(self.preview_group)
 
         # خيارات عامة
-        opts = QGroupBox(translator.tr("settings.download"))
+        opts = QGroupBox(self.translator.tr("settings.download"))
         opts_layout = QFormLayout(opts)
 
         self.quality_combo = self._combo(
             ["Best", "4K", "1440p", "1080p", "720p", "480p", "360p", "Audio Only"],
             "1080p",
         )
-        opts_layout.addRow(translator.tr("add.quality"), self.quality_combo)
+        opts_layout.addRow(self.translator.tr("add.quality"), self.quality_combo)
 
         self.container_combo = self._combo(["MP4", "MKV"], "MP4")
-        opts_layout.addRow(translator.tr("add.container"), self.container_combo)
+        opts_layout.addRow(self.translator.tr("add.container"), self.container_combo)
 
         self.audio_combo = self._combo(["MP3", "M4A", "WAV", "FLAC"], "MP3")
-        opts_layout.addRow(translator.tr("add.audio_format"), self.audio_combo)
+        opts_layout.addRow(self.translator.tr("add.audio_format"), self.audio_combo)
 
-        self.subtitles_check = QCheckBox(translator.tr("add.subtitles"))
-        opts_layout.addRow(translator.tr("add.subtitles"), self.subtitles_check)
+        self.subtitles_check = QCheckBox(self.translator.tr("add.subtitles"))
+        opts_layout.addRow(self.translator.tr("add.subtitles"), self.subtitles_check)
 
         layout.addWidget(opts)
 
         # مجلد الحفظ
         save_row = QHBoxLayout()
-        save_row.addWidget(self._label(translator.tr("add.save_dir")))
+        save_row.addWidget(self._label(self.translator.tr("add.save_dir")))
         self.save_dir_edit = QLineEdit()
         self.save_dir_edit.setPlaceholderText("مجلد الحفظ...")
         save_row.addWidget(self.save_dir_edit)
-        self.browse_btn = QPushButton(translator.tr("common.browse"))
+        self.browse_btn = QPushButton(self.translator.tr("common.browse"))
         save_row.addWidget(self.browse_btn)
         layout.addLayout(save_row)
 
@@ -124,8 +124,8 @@ class AddDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(translator.tr("add.add"))
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(translator.tr("common.cancel"))
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(self.translator.tr("add.add"))
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(self.translator.tr("common.cancel"))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

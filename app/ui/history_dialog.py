@@ -30,7 +30,7 @@ class HistoryDialog(QDialog):
         super().__init__(parent)
         self.db = db
         self.translator = translator
-        self.setWindowTitle(translator.tr("history.title"))
+        self.setWindowTitle(self.translator.tr("history.title"))
         self.setMinimumSize(700, 400)
 
         self._build_ui()
@@ -42,11 +42,11 @@ class HistoryDialog(QDialog):
         # شريط البحث
         search_row = QHBoxLayout()
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText(translator.tr("history.search"))
+        self.search_edit.setPlaceholderText(self.translator.tr("history.search"))
         self.search_edit.textChanged.connect(self._load_history)
         search_row.addWidget(self.search_edit)
 
-        self.clear_btn = QPushButton(translator.tr("history.clear"))
+        self.clear_btn = QPushButton(self.translator.tr("history.clear"))
         self.clear_btn.clicked.connect(self._clear_history)
         search_row.addWidget(self.clear_btn)
         layout.addLayout(search_row)

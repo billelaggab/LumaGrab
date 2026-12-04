@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QTabWidget,
     QVBoxLayout,
+    QWidget,
 )
 
 from app.i18n.translator import Translator
@@ -36,7 +37,7 @@ class SettingsDialog(QDialog):
         self.settings_manager = settings_manager
         self.translator = translator
         self.settings = settings_manager.settings
-        self.setWindowTitle(translator.tr("settings.title"))
+        self.setWindowTitle(self.translator.tr("settings.title"))
         self.setMinimumWidth(520)
 
         self._build_ui()
@@ -52,26 +53,26 @@ class SettingsDialog(QDialog):
         general_layout = QFormLayout(general)
 
         self.lang_combo = self._combo(["en", "ar"], self.settings.language)
-        general_layout.addRow(translator.tr("settings.language"), self.lang_combo)
+        general_layout.addRow(self.translator.tr("settings.language"), self.lang_combo)
 
         self.theme_combo = self._combo(["system", "light", "dark"], self.settings.theme)
-        general_layout.addRow(translator.tr("settings.theme"), self.theme_combo)
+        general_layout.addRow(self.translator.tr("settings.theme"), self.theme_combo)
 
         self.save_dir_edit = QLineEdit(self.settings.save_dir)
-        general_layout.addRow(translator.tr("settings.save_dir"), self.save_dir_edit)
+        general_layout.addRow(self.translator.tr("settings.save_dir"), self.save_dir_edit)
 
         self.filename_edit = QLineEdit(self.settings.filename_template)
         general_layout.addRow("Filename Template", self.filename_edit)
 
-        self.clipboard_check = QCheckBox(translator.tr("settings.watch_clipboard"))
+        self.clipboard_check = QCheckBox(self.translator.tr("settings.watch_clipboard"))
         self.clipboard_check.setChecked(self.settings.watch_clipboard)
-        general_layout.addRow(translator.tr("settings.watch_clipboard"), self.clipboard_check)
+        general_layout.addRow(self.translator.tr("settings.watch_clipboard"), self.clipboard_check)
 
-        self.tray_check = QCheckBox(translator.tr("settings.minimize_to_tray"))
+        self.tray_check = QCheckBox(self.translator.tr("settings.minimize_to_tray"))
         self.tray_check.setChecked(self.settings.minimize_to_tray)
-        general_layout.addRow(translator.tr("settings.minimize_to_tray"), self.tray_check)
+        general_layout.addRow(self.translator.tr("settings.minimize_to_tray"), self.tray_check)
 
-        tabs.addTab(general, translator.tr("settings.general"))
+        tabs.addTab(general, self.translator.tr("settings.general"))
 
         # التبويب التحميل
         download = QWidget()
@@ -80,50 +81,50 @@ class SettingsDialog(QDialog):
         self.concurrent_spin = QSpinBox()
         self.concurrent_spin.setRange(1, 10)
         self.concurrent_spin.setValue(self.settings.max_concurrent)
-        download_layout.addRow(translator.tr("settings.max_concurrent"), self.concurrent_spin)
+        download_layout.addRow(self.translator.tr("settings.max_concurrent"), self.concurrent_spin)
 
         self.speed_spin = QSpinBox()
         self.speed_spin.setRange(0, 100000)
         self.speed_spin.setValue(self.settings.speed_limit_kbps)
-        download_layout.addRow(translator.tr("settings.speed_limit"), self.speed_spin)
+        download_layout.addRow(self.translator.tr("settings.speed_limit"), self.speed_spin)
 
         self.retries_spin = QSpinBox()
         self.retries_spin.setRange(0, 10)
         self.retries_spin.setValue(self.settings.max_retries)
-        download_layout.addRow(translator.tr("settings.max_retries"), self.retries_spin)
+        download_layout.addRow(self.translator.tr("settings.max_retries"), self.retries_spin)
 
         self.quality_combo = self._combo(
             ["Best", "4K", "1440p", "1080p", "720p", "480p", "360p", "Audio Only"],
             self.settings.default_quality,
         )
-        download_layout.addRow(translator.tr("settings.default_quality"), self.quality_combo)
+        download_layout.addRow(self.translator.tr("settings.default_quality"), self.quality_combo)
 
         self.container_combo = self._combo(["MP4", "MKV"], self.settings.default_container)
-        download_layout.addRow(translator.tr("add.container"), self.container_combo)
+        download_layout.addRow(self.translator.tr("add.container"), self.container_combo)
 
-        tabs.addTab(download, translator.tr("settings.download"))
+        tabs.addTab(download, self.translator.tr("settings.download"))
 
         # التبويب السلوك
         behavior = QWidget()
         behavior_layout = QFormLayout(behavior)
 
-        self.notify_check = QCheckBox(translator.tr("settings.notify_complete"))
+        self.notify_check = QCheckBox(self.translator.tr("settings.notify_complete"))
         self.notify_check.setChecked(self.settings.notify_on_complete)
-        behavior_layout.addRow(translator.tr("settings.notify_complete"), self.notify_check)
+        behavior_layout.addRow(self.translator.tr("settings.notify_complete"), self.notify_check)
 
-        self.sound_check = QCheckBox(translator.tr("settings.sound_complete"))
+        self.sound_check = QCheckBox(self.translator.tr("settings.sound_complete"))
         self.sound_check.setChecked(self.settings.sound_on_complete)
-        behavior_layout.addRow(translator.tr("settings.sound_complete"), self.sound_check)
+        behavior_layout.addRow(self.translator.tr("settings.sound_complete"), self.sound_check)
 
-        self.updates_check = QCheckBox(translator.tr("settings.check_updates"))
+        self.updates_check = QCheckBox(self.translator.tr("settings.check_updates"))
         self.updates_check.setChecked(self.settings.check_updates_on_start)
-        behavior_layout.addRow(translator.tr("settings.check_updates"), self.updates_check)
+        behavior_layout.addRow(self.translator.tr("settings.check_updates"), self.updates_check)
 
-        self.shutdown_check = QCheckBox(translator.tr("settings.shutdown_when_done"))
+        self.shutdown_check = QCheckBox(self.translator.tr("settings.shutdown_when_done"))
         self.shutdown_check.setChecked(self.settings.shutdown_when_done)
-        behavior_layout.addRow(translator.tr("settings.shutdown_when_done"), self.shutdown_check)
+        behavior_layout.addRow(self.translator.tr("settings.shutdown_when_done"), self.shutdown_check)
 
-        tabs.addTab(behavior, translator.tr("settings.behavior"))
+        tabs.addTab(behavior, self.translator.tr("settings.behavior"))
 
         layout.addWidget(tabs)
 
@@ -131,8 +132,8 @@ class SettingsDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(translator.tr("common.ok"))
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(translator.tr("common.cancel"))
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(self.translator.tr("common.ok"))
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(self.translator.tr("common.cancel"))
         buttons.accepted.connect(self._save_and_accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
