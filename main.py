@@ -29,9 +29,18 @@ def main() -> int:
     # تحميل الخط العربي إن وُجد
     try:
         from PySide6.QtGui import QFontDatabase
-        arabic_font = resource_path("fonts/Cairo-Regular.ttf")
-        if arabic_font.exists():
-            QFontDatabase.addApplicationFont(str(arabic_font))
+        # ניסיון تحميل أي خط عربي متاح (أولوية لـ Tajawal، بديل Cairo)
+        arabic_fonts = [
+            resource_path("fonts/Tajawal-Regular.ttf"),
+            resource_path("fonts/Tajawal-Medium.ttf"),
+            resource_path("fonts/Tajawal-Bold.ttf"),
+            resource_path("fonts/Tajawal-Black.ttf"),
+            resource_path("fonts/Cairo-Regular.ttf"),
+        ]
+        for font_path in arabic_fonts:
+            if font_path.exists():
+                QFontDatabase.addApplicationFont(str(font_path))
+                break
     except Exception:
         pass
 
