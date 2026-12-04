@@ -39,6 +39,7 @@ class DownloadItem(QWidget):
         super().__init__(parent)
         self.task = task
         self.translator = translator
+        self.cache = cache
         self.setFixedHeight(96)
         self.setObjectName("downloadItem")
 
@@ -51,7 +52,7 @@ class DownloadItem(QWidget):
         main.setSpacing(12)
 
         # الصورة
-        self.thumb = ThumbnailLabel(cache, size=72)
+        self.thumb = ThumbnailLabel(self.cache, size=72)
         main.addWidget(self.thumb)
 
         # المعلومات اليسرى (عنوان + شارة)
