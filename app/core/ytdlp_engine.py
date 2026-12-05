@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import threading
-from typing import Callable, Optional
+from typing import Optional
 
 import yt_dlp
 
@@ -13,12 +13,16 @@ from app.core.engine import (
     DownloadResult,
     EngineHooks,
 )
+from app.models.app_settings import AppSettings
 from app.models.download_task import (
     DownloadTask,
     ErrorInfo,
     ErrorKind,
-    TaskState,
     VideoKind,
+)
+from app.utils.platform_detect import (
+    detect_kind_from_url,
+    detect_platform_from_extractor_key,
 )
 
 
@@ -34,6 +38,10 @@ class YtDlpEngine(BaseEngine):
         self._current_task_id: Optional[str] = None
         self._downloaded_by_file: dict[str, int] = {}  # filename -> bytes
         self._total_expected: Optional[int] = None
+        # حد السرعة لهذه المهمة بالبايت/ثانية (يُحقن من QueueManager)
+        self.per_task_ratelimit: int = 0
+        # تُحقن من QueueManager قبل التحميل؛ القيم الافتراضية تسمح بالاستخدام المستقل.
+        self.settings: AppSettings = AppSettings()
 
     # ------------------------------------------------------------------
     # تحليل
@@ -84,11 +92,18 @@ class YtDlpEngine(BaseEngine):
         thumbnail_url = info.get("thumbnail")
         duration = info.get("duration")
 
+        extractor = info.get("extractor_key", "") or ""
+        platform = detect_platform_from_extractor_key(extractor) if extractor else "غير معروفة"
+        try:
+            kind = VideoKind(detect_kind_from_url(opts.url))
+        except ValueError:
+            kind = VideoKind.VIDEO
+
         return AnalysisResult(
             url=opts.url,
             title=info.get("title", ""),
-            platform=info.get("extractor_key", "غير معروفة"),
-            kind=VideoKind.VIDEO,  # يتم تحسينه في url_analyzer
+            platform=platform,
+            kind=kind,
             duration=duration,
             thumbnail_url=thumbnail_url,
             available_heights=heights,
@@ -125,9 +140,10 @@ class YtDlpEngine(BaseEngine):
 
         ydl_opts = build_ytdlp_opts(
             task=task,
-            settings=hooks,  # type: ignore[arg-type]  # hooks carries settings in practice
+            settings=self.settings,
+            hooks=hooks,
             ffmpeg_location=ffmpeg_location,
-            per_task_ratelimit=0,
+            per_task_ratelimit=self.per_task_ratelimit,
             archive_path=str(archive_path()),
         )
 
@@ -141,9 +157,11 @@ class YtDlpEngine(BaseEngine):
 
         ydl_opts["progress_hooks"] = [progress_hook]
 
+        output_path: Optional[str] = None
         try:
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                ydl.download([task.url])
+                info = ydl.extract_info(task.url, download=True)
+                output_path = self._extract_output_path(ydl, info)
         except _Cancel:
             # الإيقاف المؤقت: إبقاء .part، الإلغاء: حذف الملفات المؤقتة
             # يتم التمييز من قبل QueueManager عبر حالة المهمة
@@ -178,11 +196,33 @@ class YtDlpEngine(BaseEngine):
                 ),
             )
 
+        if output_path:
+            task.output_path = output_path
+
         return DownloadResult(
             task_id=task.id,
-            output_path=task.output_path,
+            output_path=output_path,
             success=True,
         )
+
+    @staticmethod
+    def _extract_output_path(ydl, info) -> Optional[str]:
+        """يستخرج مسار الملف النهائي من نتيجة yt-dlp بعد المعالجة اللاحقة."""
+
+        if not isinstance(info, dict):
+            return None
+
+        path = info.get("filepath")
+        if not path:
+            requested = info.get("requested_downloads") or []
+            if requested and isinstance(requested[0], dict):
+                path = requested[0].get("filepath")
+        if not path:
+            try:
+                path = ydl.prepare_filename(info)
+            except Exception:  # pragma: no cover - defensive
+                path = None
+        return path or None
 
     def cancel(self) -> None:
         """يطلب إلغاء التحميل الحالي (يُرفع استثناء في progress_hook)."""

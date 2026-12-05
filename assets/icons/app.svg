@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="LumaGrab">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1E1B4B"/>
+      <stop offset="0.55" stop-color="#4C1D95"/>
+      <stop offset="1" stop-color="#7C3AED"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FDE68A"/>
+      <stop offset="1" stop-color="#F5B700"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
+  <circle cx="176" cy="80" r="44" fill="#A78BFA" opacity="0.25"/>
+  <circle cx="80" cy="184" r="52" fill="#22D3EE" opacity="0.18"/>
+  <g fill="none" stroke="url(#glow)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M128 64v76"/>
+    <path d="M96 112l32 32 32-32"/>
+    <path d="M72 168v16a16 16 0 0 0 16 16h80a16 16 0 0 0 16-16v-16"/>
+  </g>
+</svg>

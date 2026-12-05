@@ -16,22 +16,25 @@ APP_NAME = "LumaGrab"
 APP_AUTHOR = "BillelAggab"
 
 
+def _app_base_dir() -> Path:
+    """جذر التطبيق: مجلد الملف التنفيذي بعد التجميد، وجذر المشروع في التطوير."""
+
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parents[2]
+
+
 def is_portable() -> bool:
     """يتحقق من وجود ملف portable.flag بجانب الملف التنفيذي."""
 
-    if getattr(sys, "frozen", False):
-        base = Path(sys.executable).resolve().parent
-    else:
-        base = Path(__file__).resolve().parents[2]  # جذر المشروع
-    return (base / "portable.flag").exists()
+    return (_app_base_dir() / "portable.flag").exists()
 
 
 def app_data_dir() -> Path:
     """يعيد مجلد بيانات التطبيق (AppData أو ./data في وضع Portable)."""
 
     if is_portable():
-        base = Path(__file__).resolve().parents[2]  # جذر المشروع
-        data_dir = base / "data"
+        data_dir = _app_base_dir() / "data"
     else:
         if user_data_dir is not None:
             data_dir = Path(user_data_dir(APP_NAME, APP_AUTHOR))
@@ -53,7 +56,7 @@ def resource_path(relative_path: str) -> Path:
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
         base = Path(sys._MEIPASS)  # type: ignore[attr-defined]
     else:
-        base = Path(__file__).resolve().parents[2]  # جذر المشروع
+        base = _app_base_dir()
     return base / "assets" / relative_path
 
 
@@ -64,10 +67,10 @@ def bin_path(name: str) -> Path:
 
 
 def ffmpeg_path() -> Optional[Path]:
-    """يكشف مسار ffmpeg: 설정 → assets/bin → PATH."""
+    """يكشف مسار ffmpeg: assets/bin → PATH."""
 
-    # 1. المسار من الإعدادات (يُمرّر من caller عند الحاجة)
-    # 2. assets/bin/ffmpeg(.exe)
+    # 1. assets/bin/ffmpeg(.exe)
+    # 2. PATH
     bin_ffmpeg = bin_path("ffmpeg.exe" if os.name == "nt" else "ffmpeg")
     if bin_ffmpeg.exists():
         return bin_ffmpeg
@@ -76,6 +79,17 @@ def ffmpeg_path() -> Optional[Path]:
 
     found = shutil.which("ffmpeg")
     return Path(found) if found else None
+
+
+def download_dir() -> Path:
+    """مجلد التحميل الافتراضي (~/Downloads/LumaGrab)."""
+
+    d = Path.home() / "Downloads" / APP_NAME
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    return d
 
 
 def database_path() -> Path:

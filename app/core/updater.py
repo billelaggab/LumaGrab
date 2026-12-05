@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-import json
+import os
 import shutil
 import subprocess
 import sys
@@ -108,7 +108,7 @@ class YtDlpUpdater:
         return h.hexdigest()
 
     def install_update(self, wheel_path: Path) -> bool:
-        """يفك wheel وي sustitu versione الحالية بشكل ذري."""
+        """يفك wheel ويستبدل النسخة الحالية بشكل ذري."""
 
         new_dir = self.update_dir / "ytdlp_update.new"
         old_dir = self.update_dir / "ytdlp_update.old"
@@ -130,10 +130,22 @@ class YtDlpUpdater:
             shutil.rmtree(new_dir, ignore_errors=True)
             return False
 
-        # استبدال ذري
-        if live_dir.exists():
-            live_dir.rename(old_dir)
-        new_dir.rename(live_dir)
+        # استبدال ذري مع إمكانية التراجع إن فشل النقل
+        replaced = False
+        try:
+            if live_dir.exists():
+                live_dir.rename(old_dir)
+                replaced = True
+            new_dir.rename(live_dir)
+        except OSError:
+            # استعادة النسخة القديمة إن أُزيلت بالفعل
+            if replaced and old_dir.exists() and not live_dir.exists():
+                try:
+                    old_dir.rename(live_dir)
+                except OSError:
+                    pass
+            shutil.rmtree(new_dir, ignore_errors=True)
+            return False
         shutil.rmtree(old_dir, ignore_errors=True)
         return True
 

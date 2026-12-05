@@ -87,11 +87,34 @@ class SettingsManager:
         setattr(self._settings, key, value)
         self._settings.clamp()
         self.save()
-        for listener in self._listeners:
+        self._notify(key, value)
+
+    def _notify(self, key: str, value) -> None:
+        for listener in list(self._listeners):
             try:
                 listener(key, value)
             except Exception:
                 pass  # لا يُتوقع أن يسقط مستمع الإعدادات التطبيق
+
+    def update(self, values: dict) -> None:
+        """تعديل عدة إعدادات دفعة واحدة: حفظ واحد وإشعار المستمعين بالتغييرات فقط."""
+
+        changed: dict[str, object] = {}
+        for key, value in values.items():
+            if not hasattr(self._settings, key):
+                continue
+            if getattr(self._settings, key) == value:
+                continue
+            setattr(self._settings, key, value)
+            changed[key] = value
+
+        if not changed:
+            return
+
+        self._settings.clamp()
+        self.save()
+        for key, value in changed.items():
+            self._notify(key, value)
 
     def add_listener(self, listener: Callable[[str, object], None]) -> None:
         self._listeners.append(listener)

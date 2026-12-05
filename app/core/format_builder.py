@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Optional
 
 from app.models.download_task import VideoKind
+from app.utils.paths import download_dir
 
 
 QUALITY_HEIGHTS = {
@@ -41,6 +43,21 @@ def build_format(height: Optional[int], fps: Optional[int]) -> str:
         fallback_parts.append(f"[fps<={fps}]")
 
     return "".join(parts) + "/" + "".join(fallback_parts) + "/b"
+
+
+def build_single_format(height: Optional[int], fps: Optional[int]) -> str:
+    """صيغة ملف واحد (بدون دمج) تُستخدم عند غياب ffmpeg.
+
+    الدمج بين مسار فيديو ومسار صوت يتطلب ffmpeg، لذا نختار أفضل ملف
+    واحد متاح يحتوي على الصوت والصورة معاً.
+    """
+
+    parts = ["b"]
+    if height is not None:
+        parts.append(f"[height<={height}]")
+    if fps is not None:
+        parts.append(f"[fps<={fps}]")
+    return "".join(parts) + "/b"
 
 
 def build_outtmpl(template: str, save_dir: str) -> str:
@@ -84,18 +101,33 @@ def build_ytdlp_opts(
 ) -> dict:
     """بناء القاموس الكامل من خيارات yt-dlp لمهمة معينة."""
 
+    # مجلد الحفظ: مهمة → إعدادات → مجلد Downloads الافتراضي (بدل cwd)
+    save_dir = (task.save_dir or getattr(settings, "save_dir", "") or "").strip()
+    if not save_dir:
+        save_dir = str(download_dir())
+    try:
+        Path(save_dir).mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+
+    template = getattr(settings, "filename_template", "{platform} - {title} - {date}")
+
+    ffmpeg_available = bool(ffmpeg_location)
+
     opts: dict = {
-        "outtmpl": build_outtmpl(settings.filename_template, task.save_dir),
+        "outtmpl": build_outtmpl(template, save_dir),
         "continuedl": True,
         "retries": 5,
         "fragment_retries": 5,
         "noplaylist": True,
-        "ffmpeg_location": ffmpeg_location,
         "progress_hooks": [hooks.progress],
         "postprocessor_hooks": [hooks.post],
         "quiet": True,
         "no_warnings": True,
     }
+
+    if ffmpeg_location:
+        opts["ffmpeg_location"] = ffmpeg_location
 
     if per_task_ratelimit > 0:
         opts["ratelimit"] = per_task_ratelimit
@@ -116,16 +148,22 @@ def build_ytdlp_opts(
     postprocessors: list[dict] = []
 
     if task.kind == VideoKind.AUDIO:
+        # بدون ffmpeg لا يمكن استخراج/تحويل الصوت: نُبقي الصوت الأصلي.
         opts["format"] = "ba/b"
-        postprocessors.append({
-            "key": "FFmpegExtractAudio",
-            "preferredcodec": task.audio_format or "mp3",
-            "preferredquality": task.audio_quality,
-        })
+        if ffmpeg_available:
+            postprocessors.append({
+                "key": "FFmpegExtractAudio",
+                "preferredcodec": task.audio_format or "mp3",
+                "preferredquality": task.audio_quality,
+            })
     else:
         height = QUALITY_HEIGHTS.get(task.quality)
-        opts["format"] = build_format(height, task.fps)
-        opts["merge_output_format"] = task.container
+        if ffmpeg_available:
+            opts["format"] = build_format(height, task.fps)
+            opts["merge_output_format"] = task.container
+        else:
+            # بدون ffmpeg نختار ملفاً واحداً يحتوي الصوت والصورة.
+            opts["format"] = build_single_format(height, task.fps)
 
     if task.subtitles:
         opts.update(
@@ -133,17 +171,21 @@ def build_ytdlp_opts(
             writeautomaticsub=True,
             subtitleslangs=task.subtitles,
         )
-        postprocessors.append({
-            "key": "FFmpegSubtitlesConvertor",
-            "format": task.subtitle_format,
-        })
+        if ffmpeg_available:
+            postprocessors.append({
+                "key": "FFmpegSubtitlesConvertor",
+                "format": task.subtitle_format,
+            })
+        else:
+            opts["subtitlesformat"] = task.subtitle_format
 
-    if settings.embed_metadata:
-        postprocessors.append({"key": "FFmpegMetadata"})
+    if ffmpeg_available:
+        if settings.embed_metadata:
+            postprocessors.append({"key": "FFmpegMetadata"})
 
-    if settings.embed_thumbnail:
-        opts["writethumbnail"] = True
-        postprocessors.append({"key": "EmbedThumbnail"})
+        if settings.embed_thumbnail:
+            opts["writethumbnail"] = True
+            postprocessors.append({"key": "EmbedThumbnail"})
 
     opts["postprocessors"] = postprocessors
     return opts

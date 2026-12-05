@@ -6,7 +6,7 @@ import re
 from typing import Optional
 
 from PySide6.QtCore import QObject, QTimer, Signal
-from PySide6.QtGui import QClipboard
+from PySide6.QtGui import QGuiApplication
 
 
 class ClipboardMonitor(QObject):
@@ -21,7 +21,9 @@ class ClipboardMonitor(QObject):
 
     def __init__(self, parent: Optional[QObject] = None) -> None:
         super().__init__(parent)
-        self._clipboard = QClipboard()
+        # QClipboard لا يمكن إنشاؤه مباشرة؛ يجب الحصول على نسخة التطبيق.
+        # قد يعيد None إن لم يكن QApplication قد أُنشئ بعد، لذا نتحمّل ذلك.
+        self._clipboard = QGuiApplication.clipboard()
         self._last_text: Optional[str] = None
         self._enabled = True
         self._debounce_timer = QTimer(self)
@@ -30,7 +32,8 @@ class ClipboardMonitor(QObject):
         self._debounce_timer.timeout.connect(self._check_clipboard)
 
         # ربط إشارة التغيّر
-        self._clipboard.dataChanged.connect(self._on_changed)
+        if self._clipboard is not None:
+            self._clipboard.dataChanged.connect(self._on_changed)
 
     def _on_changed(self) -> None:
         if not self._enabled:
@@ -38,6 +41,8 @@ class ClipboardMonitor(QObject):
         self._debounce_timer.start()
 
     def _check_clipboard(self) -> None:
+        if self._clipboard is None:
+            return
         text = self._clipboard.text()
         if not text or text == self._last_text:
             return

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Final
-
 LIGHT: dict[str, str] = {
     "bg": "#FAFAFA",
     "surface": "#FFFFFF",

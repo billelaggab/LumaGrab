@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -20,11 +19,13 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from app.core.engine import AnalysisResult, EngineHooks
+from app.config import normalize_quality
+from app.core.engine import AnalysisResult
 from app.core.ytdlp_engine import YtDlpEngine
 from app.i18n.translator import Translator
 from app.models.download_task import DownloadTask, TaskState, VideoKind
 from app.utils.helpers import format_seconds
+from app.utils.timeutil import utcnow
 
 
 @dataclass
@@ -53,14 +54,15 @@ class AnalyzeThread(QThread):
 
                 result = self.engine.analyze(AnalyzeOptions(url=url))
                 results.append(result)
-            except Exception:
-                # في حال الفشل، ننشئ نتيجة أساسية
+            except Exception as exc:
+                # في حال الفشل، ننشئ نتيجة أساسية تحمل سبب الخطأ
                 results.append(
                     AnalysisResult(
                         url=url,
                         title="",
                         platform="غير معروفة",
                         kind=VideoKind.VIDEO,
+                        error=str(exc),
                     )
                 )
         self.finished_signal.emit(results)
@@ -69,9 +71,15 @@ class AnalyzeThread(QThread):
 class AddDialog(QDialog):
     """نافذة إضافة روابط للتحميل."""
 
-    def __init__(self, translator: Translator, parent=None) -> None:
+    def __init__(
+        self,
+        translator: Translator,
+        default_save_dir: str = "",
+        parent=None,
+    ) -> None:
         super().__init__(parent)
         self.translator = translator
+        self._default_save_dir = default_save_dir
         self.setWindowTitle(self.translator.tr("add.title"))
         self.setMinimumWidth(600)
         self._analyses: list[AnalysisResult] = []
@@ -128,7 +136,7 @@ class AddDialog(QDialog):
         # مجلد الحفظ
         save_row = QHBoxLayout()
         save_row.addWidget(self._label(self.translator.tr("add.save_dir")))
-        self.save_dir_edit = QLineEdit()
+        self.save_dir_edit = QLineEdit(self._default_save_dir)
         self.save_dir_edit.setPlaceholderText("مجلد الحفظ...")
         save_row.addWidget(self.save_dir_edit)
         self.browse_btn = QPushButton(self.translator.tr("common.browse"))
@@ -169,11 +177,16 @@ class AddDialog(QDialog):
         urls = [u.strip() for u in text.splitlines() if u.strip()]
 
         self.analyze_btn.setEnabled(False)
-        self.analyze_btn.setText("جارٍ التحليل…")
+        self.analyze_btn.setText(self.translator.tr("state.analyzing"))
 
-        self._thread = AnalyzeThread(urls)
-        self._thread.finished_signal.connect(self._on_analyzed)
-        self._thread.start()
+        # نُبقي الخيط حياً حتى لو أُغلقت النافذة أثناء التحليل، ونحرّره بعد انتهائه
+        from PySide6.QtWidgets import QApplication
+
+        thread = AnalyzeThread(urls, QApplication.instance())
+        thread.finished_signal.connect(self._on_analyzed)
+        thread.finished.connect(thread.deleteLater)
+        self._thread = thread
+        thread.start()
 
     def _browse_folder(self) -> None:
         from PySide6.QtWidgets import QFileDialog
@@ -215,7 +228,12 @@ class AddDialog(QDialog):
         row.addWidget(kind_lbl)
 
         # العنوان
-        title_lbl = QLabel(analysis.title or "جارٍ التحليل…")
+        if analysis.error and not analysis.title:
+            title_lbl = QLabel(f"⚠ {analysis.error}")
+            title_lbl.setWordWrap(True)
+            title_lbl.setStyleSheet("color: #D64545;")
+        else:
+            title_lbl = QLabel(analysis.title or self.translator.tr("state.analyzing"))
         row.addWidget(title_lbl, stretch=1)
 
         # المنصة
@@ -236,15 +254,17 @@ class AddDialog(QDialog):
 
         tasks: list[DownloadTask] = []
         import uuid
-        from datetime import datetime
 
         for analysis in self._analyses:
-            quality = "audio" if self.quality_combo.currentText() == "Audio Only" else self.quality_combo.currentText()
+            # تجاهل الروابط التي فشل تحليلها كلياً
+            if analysis.error and not analysis.title:
+                continue
+            quality = normalize_quality(self.quality_combo.currentText())
             kind = VideoKind.AUDIO if quality == "audio" else analysis.kind
             task = DownloadTask(
                 id=str(uuid.uuid4()),
                 url=analysis.url,
-                title=analysis.title or "غير معروف",
+                title=analysis.title or analysis.url or "غير معروف",
                 platform=analysis.platform,
                 kind=kind,
                 thumbnail_url=analysis.thumbnail_url,
@@ -252,10 +272,10 @@ class AddDialog(QDialog):
                 container=self.container_combo.currentText().lower(),
                 audio_format=self.audio_combo.currentText().lower() if kind == VideoKind.AUDIO else None,
                 subtitles=["en"] if self.subtitles_check.isChecked() else [],
-                save_dir=self.save_dir_edit.text() or "",
+                save_dir=self.save_dir_edit.text().strip(),
                 state=TaskState.QUEUED,
-                created_at=datetime.utcnow(),
-                updated_at=datetime.utcnow(),
+                created_at=utcnow(),
+                updated_at=utcnow(),
             )
             tasks.append(task)
 

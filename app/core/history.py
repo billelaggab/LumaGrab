@@ -5,12 +5,12 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
-from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
 from app.models.download_task import DownloadTask, TaskState
-from app.utils.paths import archive_path, database_path
+from app.utils.paths import database_path
+from app.utils.timeutil import utcnow
 
 
 class HistoryDB:
@@ -20,6 +20,7 @@ class HistoryDB:
         self.db_path = db_path or database_path()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
+        self._closed = False
         self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA journal_mode=WAL")
@@ -130,7 +131,7 @@ class HistoryDB:
                 return
             task = DownloadTask.from_dict(json.loads(payload_row["payload"]))
             task.state = state
-            task.updated_at = datetime.utcnow()
+            task.updated_at = utcnow()
             for key, value in fields.items():
                 if hasattr(task, key):
                     setattr(task, key, value)
@@ -185,7 +186,7 @@ class HistoryDB:
     def add_to_history(self, task: DownloadTask) -> None:
         """نقل مهمة مكتملة من الطابور إلى السجل داخل معاملة واحدة."""
 
-        now = datetime.utcnow().isoformat()
+        now = utcnow().isoformat()
         with self._lock:
             self._conn.execute(
                 """
@@ -274,7 +275,7 @@ class HistoryDB:
             self._conn.commit()
 
     def reset_in_progress_tasks(self) -> list[DownloadTask]:
-        """إعادة المهام التي كانت جارية وقت الإغلاق إلىQUEUED (استعادة بعد انهيار)."""
+        """إعادة المهام التي كانت جارية وقت الإغلاق إلى QUEUED (استعادة بعد انهيار)."""
 
         in_progress = [
             TaskState.DOWNLOADING,
@@ -282,6 +283,7 @@ class HistoryDB:
             TaskState.PROCESSING,
         ]
         placeholders = ",".join("?" for _ in in_progress)
+        restored: list[DownloadTask] = []
         with self._lock:
             rows = self._conn.execute(
                 f"SELECT payload FROM queue WHERE state IN ({placeholders})",
@@ -290,7 +292,8 @@ class HistoryDB:
             for row in rows:
                 task = DownloadTask.from_dict(json.loads(row["payload"]))
                 task.state = TaskState.QUEUED
-                task.updated_at = datetime.utcnow()
+                task.speed = 0.0
+                task.updated_at = utcnow()
                 payload = json.dumps(task.to_dict(), ensure_ascii=False)
                 self._conn.execute(
                     "UPDATE queue SET payload = ?, state = ?, updated_at = ? WHERE id = ?",
@@ -301,9 +304,13 @@ class HistoryDB:
                         task.id,
                     ),
                 )
+                restored.append(task)
             self._conn.commit()
-        return [DownloadTask.from_dict(json.loads(r["payload"])) for r in rows]
+        return restored
 
     def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
         with self._lock:
             self._conn.close()

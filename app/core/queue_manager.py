@@ -6,18 +6,19 @@ import threading
 import uuid
 from typing import Callable, Optional
 
-from PySide6.QtCore import QObject, QThread, Signal
+from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
 from app.core.engine import BaseEngine, DownloadResult, EngineHooks
 from app.core.history import HistoryDB
 from app.core.settings_manager import SettingsManager
+from app.models.app_settings import AppSettings
 from app.models.download_task import (
     DownloadTask,
     ErrorInfo,
     ErrorKind,
     TaskState,
-    VideoKind,
 )
+from app.utils.timeutil import utcnow
 
 
 RETRY_DELAYS = [2, 5, 10, 30, 60]  # ثوانٍ
@@ -136,7 +137,12 @@ class QueueManager(QObject):
         self.engine_factory = engine_factory
 
         self._tasks: dict[str, DownloadTask] = {}
+        # العامل الحالي لكل مهمة (لتمييز الإشارات القديمة)
         self._workers: dict[str, DownloadWorker] = {}
+        # كل العوامل الحيّة (حتى القديمة التي استُبدلت) لتفادي تدمير QThread أثناء عمله
+        self._live_workers: set[DownloadWorker] = set()
+        # مهام تنتظر تأخير إعادة المحاولة؛ لا تُجدول قبل انتهاء التأخير
+        self._retry_pending: set[str] = set()
         self._lock = threading.Lock()
         self._running = False
         self._shutdown = False
@@ -153,10 +159,24 @@ class QueueManager(QObject):
         self._schedule()
 
     def stop(self) -> None:
+        if self._shutdown:
+            return
         self._shutdown = True
         self._running = False
-        for worker in list(self._workers.values()):
+        self._retry_pending.clear()
+        for worker in list(self._live_workers):
             worker.request_cancel()
+        # مهلة قصيرة لإنهاء الخيوط قبل إغلاق قاعدة البيانات
+        still_running: set[DownloadWorker] = set()
+        for worker in list(self._live_workers):
+            try:
+                if not worker.wait(5000):
+                    # نُبقي مرجعاً حيّاً حتى لا يُدمَّر QThread أثناء عمله
+                    still_running.add(worker)
+            except RuntimeError:
+                pass
+        self._live_workers = still_running
+        self._workers.clear()
         self.db.close()
 
     # ------------------------------------------------------------------
@@ -202,6 +222,10 @@ class QueueManager(QObject):
             return
         task.state = TaskState.QUEUED
         task.retry_count = 0
+        task.error = None
+        task.speed = 0.0
+        task.updated_at = utcnow()
+        self._retry_pending.discard(task_id)
         self.db.add_to_queue(task, self._next_position())
         self.task_updated.emit(task_id)
         self._schedule()
@@ -210,12 +234,18 @@ class QueueManager(QObject):
         task = self._get_task(task_id)
         if not task:
             return
-        worker = self._workers.pop(task_id, None)
+        self._retry_pending.discard(task_id)
+        # لا نُزيل العامل من _workers الآن: نتركه حتى ينتهي فعلياً في _worker_done
+        # حتى تبقى الإشارات المتأخرة معروفة ومُتجاهلة بأمان.
+        worker = self._workers.get(task_id)
         if worker:
             worker.request_cancel()
         self._transition(task_id, TaskState.CANCELED)
         self.db.remove_from_queue(task_id)
+        # إزالة من الذاكرة حتى لا تتراكم المهام الملغاة
+        self._tasks.pop(task_id, None)
         self.task_removed.emit(task_id)
+        self._schedule()
 
     def pause_all(self) -> None:
         """إيقاف جميع المهام الجارية."""
@@ -232,9 +262,19 @@ class QueueManager(QObject):
                 self.resume_task(task.id)
 
     def clear_completed(self) -> int:
-        """مسح المهام المكتملة من الطابور."""
+        """مسح المهام المكتملة من الطابور والواجهة."""
 
-        return self.db.clear_completed()
+        removed = [
+            task_id
+            for task_id, task in self._tasks.items()
+            if task.state == TaskState.COMPLETED
+        ]
+        for task_id in removed:
+            self._tasks.pop(task_id, None)
+            self.db.remove_from_queue(task_id)
+            self.task_removed.emit(task_id)
+        self.db.clear_completed()
+        return len(removed)
 
     def retry_task(self, task_id: str) -> None:
         task = self._get_task(task_id)
@@ -243,6 +283,9 @@ class QueueManager(QObject):
         task.state = TaskState.QUEUED
         task.retry_count = 0
         task.error = None
+        task.speed = 0.0
+        task.updated_at = utcnow()
+        self._retry_pending.discard(task_id)
         self.db.add_to_queue(task, self._next_position())
         self.task_updated.emit(task_id)
         self._schedule()
@@ -275,7 +318,11 @@ class QueueManager(QObject):
             self.queue_empty.emit()
 
     def _next_queued(self) -> Optional[DownloadTask]:
-        queued = [t for t in self._tasks.values() if t.state == TaskState.QUEUED]
+        queued = [
+            t
+            for t in self._tasks.values()
+            if t.state == TaskState.QUEUED and t.id not in self._retry_pending
+        ]
         if not queued:
             return None
         return min(queued, key=lambda t: t.created_at)
@@ -286,41 +333,85 @@ class QueueManager(QObject):
 
     def _start_worker(self, task: DownloadTask) -> None:
         engine = self.engine_factory()
+        # حقن الإعدادات في المحرك إن كان يدعمها (مثل YtDlpEngine)
+        try:
+            engine.settings = self.settings
+        except AttributeError:
+            pass
+        # توزيع حد السرعة الإجمالي على التحميلات المتزامنة
+        try:
+            limit_kbps = max(0, int(self.settings.speed_limit_kbps))
+            slots = max(1, int(self.settings.max_concurrent))
+            engine.per_task_ratelimit = (limit_kbps * 1024) // slots if limit_kbps else 0
+        except AttributeError:
+            pass
         worker = DownloadWorker(task, engine, self.settings)
-        worker.signals.progress.connect(self._on_progress)
-        worker.signals.state_changed.connect(self._on_state_changed)
-        worker.signals.finished.connect(self._on_finished)
-        worker.signals.failed.connect(self._on_failed)
-        worker.finished.connect(lambda: self._worker_done(task.id))
+        # نمرّر هوية العامل مع كل إشارة لنتجاهل أحداث العامل القديم
+        # (مثلاً بعد إيقاف مؤقت ثم استئناف سريع قبل انتهاء العامل الأول).
+        worker.signals.progress.connect(
+            lambda *args, w=worker: self._on_progress(*args, worker=w)
+        )
+        worker.signals.state_changed.connect(
+            lambda *args, w=worker: self._on_state_changed(*args, worker=w)
+        )
+        worker.signals.finished.connect(
+            lambda *args, w=worker: self._on_finished(*args, worker=w)
+        )
+        worker.signals.failed.connect(
+            lambda *args, w=worker: self._on_failed(*args, worker=w)
+        )
+        worker.finished.connect(lambda w=worker: self._worker_done(task.id, w))
 
+        self._live_workers.add(worker)
         self._workers[task.id] = worker
         self._transition(task.id, TaskState.ANALYZING)
         worker.start()
 
-    def _worker_done(self, task_id: str) -> None:
-        self._workers.pop(task_id, None)
+    def _worker_done(self, task_id: str, worker: DownloadWorker) -> None:
+        # لا تحذف عاملاً أحدث بدأ بعد استئناف المهمة
+        if self._workers.get(task_id) is worker:
+            self._workers.pop(task_id, None)
+        self._live_workers.discard(worker)
         self._schedule()
 
     # ------------------------------------------------------------------
     # معالجات الإشارات
     # ------------------------------------------------------------------
-    def _on_progress(self, task_id, percent, speed, eta, downloaded, total) -> None:
-        if self._shutdown:
+    def _is_stale(self, task_id: str, worker) -> bool:
+        """يتحقق أن الإشارة صادرة من العامل الحالي للمهمة."""
+
+        return worker is not None and self._workers.get(task_id) is not worker
+
+    def _on_progress(
+        self, task_id, percent, speed, eta, downloaded, total, worker=None
+    ) -> None:
+        if self._shutdown or self._is_stale(task_id, worker):
             return
         task = self._get_task(task_id)
         if not task:
+            return
+        # تجاهل تحديثات ما بعد الإيقاف/الإلغاء (قد تصل متأخرة من العامل)
+        if task.state in (TaskState.PAUSED, TaskState.CANCELED, TaskState.COMPLETED):
             return
         task.progress = percent
         task.speed = speed
         task.eta = eta
         task.downloaded_bytes = downloaded
         task.total_bytes = total
-        task.updated_at = __import__("datetime").datetime.utcnow()
-        self.db.update_task_state(task_id, task.state, progress=percent, speed=speed, eta=eta, downloaded_bytes=downloaded, total_bytes=total)
+        task.updated_at = utcnow()
+        self.db.update_task_state(
+            task_id,
+            task.state,
+            progress=percent,
+            speed=speed,
+            eta=eta,
+            downloaded_bytes=downloaded,
+            total_bytes=total,
+        )
         self.task_updated.emit(task_id)
 
-    def _on_state_changed(self, task_id, state_str) -> None:
-        if self._shutdown:
+    def _on_state_changed(self, task_id, state_str, worker=None) -> None:
+        if self._shutdown or self._is_stale(task_id, worker):
             return
         task = self._get_task(task_id)
         if not task:
@@ -329,31 +420,51 @@ class QueueManager(QObject):
             state = TaskState(state_str)
         except ValueError:
             return
-        self._transition(task_id, state)
+        # تجاهل الأحداث المتأخرة بعد إيقاف/إلغاء المستخدم بدل رفع استثناء
+        if task.state in (TaskState.PAUSED, TaskState.CANCELED) and state in (
+            TaskState.ANALYZING,
+            TaskState.DOWNLOADING,
+            TaskState.PROCESSING,
+        ):
+            return
+        try:
+            self._transition(task_id, state)
+        except ValueError:
+            # انتقال غير مسموح من عامل قديم؛ لا نُسقط التطبيق
+            return
 
-    def _on_finished(self, task_id, output_path) -> None:
-        if self._shutdown:
+    def _on_finished(self, task_id, output_path, worker=None) -> None:
+        if self._shutdown or self._is_stale(task_id, worker):
             return
         task = self._get_task(task_id)
         if not task:
             return
+        # إذا أوقف/ألغى المستخدم المهمة أثناء اكتمالها، احترم اختياره
+        if task.state in (TaskState.PAUSED, TaskState.CANCELED):
+            return
         task.state = TaskState.COMPLETED
         task.output_path = output_path
         task.progress = 100.0
-        task.updated_at = __import__("datetime").datetime.utcnow()
+        task.speed = 0.0
+        task.eta = 0
+        task.updated_at = utcnow()
         self.db.add_to_history(task)
         self.db.remove_from_queue(task_id)
-        self.task_removed.emit(task_id)
+        # نُبقي المهمة في القائمة لعرض أزرار فتح الملف/المجلد
+        self.task_updated.emit(task_id)
         self._schedule()
 
         if self._all_terminal_completed():
             self.all_completed.emit()
 
-    def _on_failed(self, task_id, error_kind_str, error_message) -> None:
-        if self._shutdown:
+    def _on_failed(self, task_id, error_kind_str, error_message, worker=None) -> None:
+        if self._shutdown or self._is_stale(task_id, worker):
             return
         task = self._get_task(task_id)
         if not task:
+            return
+        # فشل ناتج عن إيقاف/إلغاء المستخدم: لا إعادة محاولة
+        if task.state in (TaskState.PAUSED, TaskState.CANCELED):
             return
         try:
             error_kind = ErrorKind(error_kind_str)
@@ -361,7 +472,7 @@ class QueueManager(QObject):
             error_kind = ErrorKind.UNKNOWN
 
         task.error = error_message
-        task.updated_at = __import__("datetime").datetime.utcnow()
+        task.updated_at = utcnow()
 
         retryable = error_kind in (ErrorKind.NETWORK, ErrorKind.RATE_LIMITED, ErrorKind.UNKNOWN)
         if retryable and task.retry_count < self.settings.max_retries:
@@ -369,16 +480,45 @@ class QueueManager(QObject):
             delay = RETRY_DELAYS[min(task.retry_count - 1, len(RETRY_DELAYS) - 1)]
             if error_kind == ErrorKind.RATE_LIMITED:
                 delay *= 3
-            # إعادة إلى الطابور بعد تأخير (يُستخدم QTimer في الواجهة للإيقاف المؤقت)
-            # فقط إن كان الانتقال إلى QUEUED مسموح من الحالة الحالية
-            if TaskState.QUEUED in self._ALLOWED_TRANSITIONS.get(task.state, set()):
-                self._transition(task_id, TaskState.QUEUED, error=error_message)
+            # فقط إن أمكن إعادة المهمة إلى QUEUED (مباشرة أو عبر FAILED)
+            if self._queue_for_retry(task_id, error_message):
                 self.task_updated.emit(task_id)
+                # احترام تأخير إعادة المحاولة: نمنع الجدولة حتى ينتهي التأخير
+                self._retry_pending.add(task_id)
+                QTimer.singleShot(
+                    int(delay * 1000), lambda tid=task_id: self._retry_ready(tid)
+                )
             else:
-                # لا يمكن إعادة الجدولة من هذه الحالة (مثلاً ANALYZING)، الانتقال مباشرة إلى FAILED
                 self._transition(task_id, TaskState.FAILED, error=error_message)
         else:
             self._transition(task_id, TaskState.FAILED, error=error_message)
+
+    def _queue_for_retry(self, task_id: str, error_message: str) -> bool:
+        """يعيد المهمة إلى QUEUED إن كان ذلك ممكناً في آلة الحالات."""
+
+        task = self._get_task(task_id)
+        if task is None:
+            return False
+        if TaskState.QUEUED not in self._ALLOWED_TRANSITIONS.get(task.state, set()):
+            # فشل في ANALYZING قبل أول تقدم: نمرّ عبر FAILED ثم QUEUED.
+            if task.state != TaskState.ANALYZING:
+                return False
+            try:
+                self._transition(task_id, TaskState.FAILED, error=error_message)
+            except ValueError:
+                return False
+        try:
+            self._transition(task_id, TaskState.QUEUED, error=error_message)
+        except ValueError:
+            return False
+        return True
+
+    def _retry_ready(self, task_id: str) -> None:
+        """ينتهي تأخير إعادة المحاولة فتُصبح المهمة قابلة للجدولة."""
+
+        self._retry_pending.discard(task_id)
+        if not self._shutdown:
+            self._schedule()
 
     # ------------------------------------------------------------------
     # مساعدة
@@ -386,7 +526,12 @@ class QueueManager(QObject):
     # الانتقالات المسموحة في آلة الحالات
     _ALLOWED_TRANSITIONS = {
         TaskState.QUEUED: {TaskState.ANALYZING, TaskState.CANCELED},
-        TaskState.ANALYZING: {TaskState.DOWNLOADING, TaskState.FAILED, TaskState.CANCELED},
+        TaskState.ANALYZING: {
+            TaskState.DOWNLOADING,
+            TaskState.FAILED,
+            TaskState.CANCELED,
+            TaskState.PAUSED,
+        },
         TaskState.DOWNLOADING: {
             TaskState.PROCESSING,
             TaskState.PAUSED,
@@ -394,7 +539,12 @@ class QueueManager(QObject):
             TaskState.CANCELED,
             TaskState.QUEUED,  # إعادة محاولة
         },
-        TaskState.PROCESSING: {TaskState.COMPLETED, TaskState.FAILED, TaskState.CANCELED},
+        TaskState.PROCESSING: {
+            TaskState.COMPLETED,
+            TaskState.FAILED,
+            TaskState.CANCELED,
+            TaskState.PAUSED,
+        },
         TaskState.PAUSED: {TaskState.QUEUED, TaskState.CANCELED},
         TaskState.FAILED: {TaskState.QUEUED},  # إعادة يدوية
         TaskState.COMPLETED: set(),  # حالة نهائية
@@ -414,7 +564,9 @@ class QueueManager(QObject):
                     f"انتقال غير مسموح من {current.value} إلى {state.value} للمهمة {task_id}"
                 )
         task.state = state
-        task.updated_at = __import__("datetime").datetime.utcnow()
+        task.updated_at = utcnow()
+        # نضمن حفظ عدّاد المحاولات في قاعدة البيانات ولو لم يُمرَّر صراحةً
+        fields.setdefault("retry_count", task.retry_count)
         for key, value in fields.items():
             if hasattr(task, key):
                 setattr(task, key, value)
@@ -433,12 +585,10 @@ class QueueManager(QObject):
     def _restore_from_db(self) -> None:
         """استعادة المهام من قاعدة البيانات عند التشغيل."""
 
-        tasks = self.db.get_queue()
-        for task in tasks:
-            self._tasks[task.id] = task
-        # إعادة المهام التي كانت جارية إلى الانتظار
-        restored = self.db.reset_in_progress_tasks()
-        for task in restored:
+        # أولاً إعادة المهام الجارية (تحت الإغلاق السابق) إلى QUEUED
+        self.db.reset_in_progress_tasks()
+        # ثم جلب الحالة النهائية لكل المهام (بما فيها المستعادة)
+        for task in self.db.get_queue():
             self._tasks[task.id] = task
             self.task_added.emit(task.id)
 
@@ -449,5 +599,7 @@ class QueueManager(QObject):
     def _all_terminal_completed(self) -> bool:
         tasks = list(self._tasks.values())
         if not tasks:
+            return False
+        if not any(t.state == TaskState.COMPLETED for t in tasks):
             return False
         return all(t.state in (TaskState.COMPLETED, TaskState.CANCELED) for t in tasks)

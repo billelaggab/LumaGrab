@@ -163,8 +163,8 @@ def test_retry_stops_at_max_retries():
     task = make_task("task-retry")
     qm.add_task(task)
     import time
-    # معالجة أحداث Qt لضمان وصول الإشارات
-    for _ in range(30):
+    # معالجة أحداث Qt: محاولة أولى ثم إعادة بعد 2ث ثم إعادة بعد 5ث
+    for _ in range(85):
         QApplication.processEvents()
         time.sleep(0.1)
 
@@ -172,8 +172,8 @@ def test_retry_stops_at_max_retries():
     final_task = qm.get_task("task-retry")
     assert final_task is not None
     assert final_task.state == TaskState.FAILED, f"الحالة المتوقعة: FAILED، الفعلية: {final_task.state}"
-    # عدل المحاولة الواحدة (فشلت في مرحلة ANALYZING ولا يمكن إعادة جدولتها إلى QUEUED)
-    assert final_task.retry_count == 1, f"عدد المحاولات المتوقعة: 1، الفعلية: {final_task.retry_count}"
+    # محاولتان معادتان (max_retries=2) بعد المحاولة الأولى
+    assert final_task.retry_count == 2, f"عدد المحاولات المتوقع: 2، الفعلي: {final_task.retry_count}"
 
     qm.stop()
     db.close()

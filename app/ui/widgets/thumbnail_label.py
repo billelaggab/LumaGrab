@@ -11,6 +11,11 @@ from PySide6.QtWidgets import QLabel
 from app.core.thumbnail_cache import ThumbnailCache
 
 
+# مراجع حيّة للخيوط الجارية حتى لا يجمعها جامع القمامة قبل انتهائها،
+# ولا نُعلّقها بالودجت لأنه قد يُحذف أثناء التحميل (إلغاء/مسح القائمة).
+_LIVE_LOADERS: set["ThumbnailLoader"] = set()
+
+
 class ThumbnailLoader(QThread):
     """خيط تحميل صورة مصغرة واحد."""
 
@@ -49,6 +54,10 @@ class ThumbnailLabel(QLabel):
     def set_url(self, url: str | None) -> None:
         """يحدد رابط الصورة ويبدأ التحميل الكسول."""
 
+        # تجاهل الطلبات المتكررة لنفس الرابط (يُستدعى refresh كثيراً أثناء التقدم)
+        if url == self._url:
+            return
+
         self._url = url
         if not url:
             self._show_placeholder()
@@ -61,9 +70,18 @@ class ThumbnailLabel(QLabel):
             return
 
         self._show_placeholder()
-        self._loader = ThumbnailLoader(self.cache, url)
-        self._loader.loaded.connect(self._on_loaded)
-        self._loader.start()
+        loader = ThumbnailLoader(self.cache, url)
+        loader.loaded.connect(self._on_loaded)
+        _LIVE_LOADERS.add(loader)
+
+        def _cleanup(l=loader) -> None:
+            _LIVE_LOADERS.discard(l)
+            l.deleteLater()
+
+        # تحرير الخيط بعد انتهائه حتى لا تتراكم الكائنات مع كل تحديث
+        loader.finished.connect(_cleanup)
+        self._loader = loader
+        loader.start()
 
     def _on_loaded(self, url: str, path: Path) -> None:
         if url == self._url:

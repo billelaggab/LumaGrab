@@ -2,26 +2,25 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QFileDialog,
     QFormLayout,
-    QGroupBox,
     QHBoxLayout,
-    QLabel,
     QLineEdit,
+    QPushButton,
     QSpinBox,
     QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from app.i18n.translator import Translator
-from app.models.app_settings import AppSettings
+from app.config import normalize_quality
 from app.core.settings_manager import SettingsManager
+from app.i18n.translator import Translator
 
 
 class SettingsDialog(QDialog):
@@ -58,11 +57,20 @@ class SettingsDialog(QDialog):
         self.theme_combo = self._combo(["system", "light", "dark"], self.settings.theme)
         general_layout.addRow(self.translator.tr("settings.theme"), self.theme_combo)
 
+        save_dir_row = QWidget()
+        save_dir_layout = QHBoxLayout(save_dir_row)
+        save_dir_layout.setContentsMargins(0, 0, 0, 0)
         self.save_dir_edit = QLineEdit(self.settings.save_dir)
-        general_layout.addRow(self.translator.tr("settings.save_dir"), self.save_dir_edit)
+        save_dir_layout.addWidget(self.save_dir_edit, stretch=1)
+        self.save_dir_browse_btn = QPushButton(self.translator.tr("common.browse"))
+        self.save_dir_browse_btn.clicked.connect(self._browse_save_dir)
+        save_dir_layout.addWidget(self.save_dir_browse_btn)
+        general_layout.addRow(self.translator.tr("settings.save_dir"), save_dir_row)
 
         self.filename_edit = QLineEdit(self.settings.filename_template)
-        general_layout.addRow("Filename Template", self.filename_edit)
+        general_layout.addRow(
+            self.translator.tr("settings.filename_template"), self.filename_edit
+        )
 
         self.clipboard_check = QCheckBox(self.translator.tr("settings.watch_clipboard"))
         self.clipboard_check.setChecked(self.settings.watch_clipboard)
@@ -95,11 +103,18 @@ class SettingsDialog(QDialog):
 
         self.quality_combo = self._combo(
             ["Best", "4K", "1440p", "1080p", "720p", "480p", "360p", "Audio Only"],
-            self.settings.default_quality,
+            "",
         )
+        target_quality = normalize_quality(self.settings.default_quality)
+        for i in range(self.quality_combo.count()):
+            if normalize_quality(self.quality_combo.itemText(i)) == target_quality:
+                self.quality_combo.setCurrentIndex(i)
+                break
         download_layout.addRow(self.translator.tr("settings.default_quality"), self.quality_combo)
 
-        self.container_combo = self._combo(["MP4", "MKV"], self.settings.default_container)
+        self.container_combo = self._combo(
+            ["MP4", "MKV"], (self.settings.default_container or "mp4").upper()
+        )
         download_layout.addRow(self.translator.tr("add.container"), self.container_combo)
 
         tabs.addTab(download, self.translator.tr("settings.download"))
@@ -148,28 +163,34 @@ class SettingsDialog(QDialog):
     def _load_values(self) -> None:
         pass  # القيم تُحمّل في _build_ui من self.settings
 
+    def _browse_save_dir(self) -> None:
+        folder = QFileDialog.getExistingDirectory(
+            self,
+            self.translator.tr("settings.save_dir"),
+            self.save_dir_edit.text() or "",
+        )
+        if folder:
+            self.save_dir_edit.setText(folder)
+
     def _save_and_accept(self) -> None:
-        sm = self.settings_manager
-        s = sm.settings
-
-        s.language = self.lang_combo.currentText()
-        s.theme = self.theme_combo.currentText()
-        s.save_dir = self.save_dir_edit.text()
-        s.filename_template = self.filename_edit.text()
-        s.watch_clipboard = self.clipboard_check.isChecked()
-        s.minimize_to_tray = self.tray_check.isChecked()
-
-        s.max_concurrent = self.concurrent_spin.value()
-        s.speed_limit_kbps = self.speed_spin.value()
-        s.max_retries = self.retries_spin.value()
-        s.default_quality = self.quality_combo.currentText()
-        s.default_container = self.container_combo.currentText().lower()
-
-        s.notify_on_complete = self.notify_check.isChecked()
-        s.sound_on_complete = self.sound_check.isChecked()
-        s.check_updates_on_start = self.updates_check.isChecked()
-        s.shutdown_when_done = self.shutdown_check.isChecked()
-
-        s.clamp()
-        sm.save()
+        # استخدام update يضمن الحفظ مرة واحدة وإشعار المستمعين فوراً
+        self.settings_manager.update(
+            {
+                "language": self.lang_combo.currentText(),
+                "theme": self.theme_combo.currentText(),
+                "save_dir": self.save_dir_edit.text(),
+                "filename_template": self.filename_edit.text(),
+                "watch_clipboard": self.clipboard_check.isChecked(),
+                "minimize_to_tray": self.tray_check.isChecked(),
+                "max_concurrent": self.concurrent_spin.value(),
+                "speed_limit_kbps": self.speed_spin.value(),
+                "max_retries": self.retries_spin.value(),
+                "default_quality": normalize_quality(self.quality_combo.currentText()),
+                "default_container": self.container_combo.currentText().lower(),
+                "notify_on_complete": self.notify_check.isChecked(),
+                "sound_on_complete": self.sound_check.isChecked(),
+                "check_updates_on_start": self.updates_check.isChecked(),
+                "shutdown_when_done": self.shutdown_check.isChecked(),
+            }
+        )
         self.accept()

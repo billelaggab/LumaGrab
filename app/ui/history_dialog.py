@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -54,7 +53,15 @@ class HistoryDialog(QDialog):
         # الجدول
         self.table = QTableWidget(0, 7)
         self.table.setHorizontalHeaderLabels(
-            ["العنوان", "المنصة", "الجودة", "الحجم", "المدة", "تاريخ الإكمال", "المسار"]
+            [
+                self.translator.tr("history.col.title"),
+                self.translator.tr("history.col.platform"),
+                self.translator.tr("history.col.quality"),
+                self.translator.tr("history.col.size"),
+                self.translator.tr("history.col.duration"),
+                self.translator.tr("history.col.completed"),
+                self.translator.tr("history.col.path"),
+            ]
         )
         self.table.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(self.table)
@@ -84,5 +91,16 @@ class HistoryDialog(QDialog):
             self.table.setItem(i, 6, QTableWidgetItem(row.get("file_path") or ""))
 
     def _clear_history(self) -> None:
+        from PySide6.QtWidgets import QMessageBox
+
+        answer = QMessageBox.question(
+            self,
+            self.translator.tr("history.clear"),
+            self.translator.tr("history.clear_confirm"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
         self.db.clear_history()
         self._load_history()

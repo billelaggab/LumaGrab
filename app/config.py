@@ -20,5 +20,28 @@ SUPPORTED_CONTAINERS = ["mp4", "mkv"]
 SUPPORTED_AUDIO_FORMATS = ["mp3", "m4a", "wav", "flac"]
 SUPPORTED_SUBTITLE_FORMATS = ["srt", "vtt"]
 
+# خرائط أسماء الجودة المعروضة في الواجهة إلى قيم yt-dlp الداخلية
+QUALITY_ALIASES = {
+    "best": "best",
+    "4k": "2160p",
+    "2160p": "2160p",
+    "1440p": "1440p",
+    "1080p": "1080p",
+    "720p": "720p",
+    "480p": "480p",
+    "360p": "360p",
+    "audio only": "audio",
+    "audio": "audio",
+}
+
+
+def normalize_quality(value: str) -> str:
+    """يحوّل نص الجودة من الواجهة إلى قيمة داخلية صالحة."""
+
+    if not value:
+        return "best"
+    return QUALITY_ALIASES.get(str(value).strip().lower(), "best")
+
+
 LANGUAGES = {"en": "English", "ar": "العربية"}
 THEMES = {"system": "حسب النظام", "light": "فاتح", "dark": "داكن"}

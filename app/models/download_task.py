@@ -7,6 +7,8 @@ from datetime import datetime
 from enum import Enum
 from typing import Optional
 
+from app.utils.timeutil import utcnow
+
 
 class TaskState(str, Enum):
     """حالات مهمة التحميل."""
@@ -84,8 +86,8 @@ class DownloadTask:
     output_path: Optional[str] = None
     playlist_id: Optional[str] = None
     playlist_index: Optional[int] = None
-    created_at: datetime = field(default_factory=datetime.utcnow)
-    updated_at: datetime = field(default_factory=datetime.utcnow)
+    created_at: datetime = field(default_factory=utcnow)
+    updated_at: datetime = field(default_factory=utcnow)
 
     def to_dict(self) -> dict:
         """تحويل إلى قواموس للتخزين في SQLite."""

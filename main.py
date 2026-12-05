@@ -4,20 +4,25 @@ from __future__ import annotations
 
 import sys
 
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-# تحديث yt-dlp المضمّن قبل أي استيراد للوحدة (يجب أن يكون أول شيء)
-from app.core.updater import YtDlpUpdater
+# يجب إدخال نسخة yt-dlp المحدّثة في sys.path قبل أي استيراد لمحرك yt-dlp،
+# وإلا استُخدمت النسخة المضمّنة دائماً وتصبح ميزة التحديث بلا أثر.
 from app.utils.paths import ytdlp_update_dir
+
+_update_dir = ytdlp_update_dir()
+if (_update_dir / "ytdlp_update").exists():
+    sys.path.insert(0, str(_update_dir / "ytdlp_update"))
+
+from pathlib import Path
 
 from app.core.history import HistoryDB
 from app.core.settings_manager import SettingsManager
-from app.core.thumbnail_cache import ThumbnailCache
 from app.i18n.translator import Translator
-from app.ui.theme_manager import ThemeManager
 from app.ui.main_window import MainWindow
+from app.ui.theme_manager import ThemeManager
 from app.utils.paths import app_data_dir, resource_path
-from pathlib import Path
 
 
 def main() -> int:
@@ -25,6 +30,11 @@ def main() -> int:
     app.setApplicationName("LumaGrab")
     app.setApplicationVersion("0.1.0")
     app.setStyle("Fusion")
+
+    # أيقونة التطبيق (نافذة + شريط النظام)
+    icon_path = resource_path("icons/app.svg")
+    if icon_path.exists():
+        app.setWindowIcon(QIcon(str(icon_path)))
 
     # تحميل الخط العربي وتطبيقه على واجهة التطبيق
     try:
@@ -52,11 +62,6 @@ def main() -> int:
     # تهيئة المجلدات
     app_data_dir()
 
-    # تحديث yt-dlp المضمّن قبل أي استيراد للوحدة (يُعطى الأولوية على المضمّن)
-    update_dir = ytdlp_update_dir()
-    if (update_dir / "ytdlp_update").exists():
-        sys.path.insert(0, str(update_dir / "ytdlp_update"))
-
     # المكونات الأساسية
     settings_manager = SettingsManager()
 
@@ -66,7 +71,6 @@ def main() -> int:
 
     translator = Translator(i18n_dir)
     db = HistoryDB()
-    cache = ThumbnailCache()
 
     # المظهر
     theme_manager = ThemeManager(app, styles_template)

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QDragEnterEvent, QDropEvent, QIcon
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -14,10 +14,14 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMainWindow,
     QPushButton,
+    QSystemTrayIcon,
     QVBoxLayout,
     QWidget,
 )
 
+from app.config import normalize_quality
+from app.core.clipboard import ClipboardMonitor
+from app.core.engine import AnalysisResult
 from app.core.history import HistoryDB
 from app.core.queue_manager import QueueManager
 from app.core.settings_manager import SettingsManager
@@ -26,14 +30,18 @@ from app.core.ytdlp_engine import YtDlpEngine
 from app.i18n.translator import Translator
 from app.models.download_task import DownloadTask, TaskState
 from app.models.app_settings import AppSettings
-from app.ui.add_dialog import AddDialog
+from app.ui.add_dialog import AddDialog, AnalyzeThread
 from app.ui.download_item import DownloadItem
 from app.ui.history_dialog import HistoryDialog
 from app.ui.notification import NotificationManager
 from app.ui.settings_dialog import SettingsDialog
 from app.ui.theme_manager import ThemeManager
 from app.ui.tray_icon import TrayIcon
-from app.utils.paths import resource_path
+from app.utils.helpers import format_speed
+from app.utils.paths import download_dir, resource_path
+
+# خيوط التحليل الجارية (مرجع حيّ حتى لا تُحذف قبل انتهائها)
+_LIVE_ANALYZE_THREADS: set[AnalyzeThread] = set()
 
 
 class MainWindow(QMainWindow):
@@ -59,6 +67,11 @@ class MainWindow(QMainWindow):
         self.engine_factory = YtDlpEngine
         self.cache = ThumbnailCache()
         self.task_widgets: dict[str, QListWidgetItem] = {}
+        self.item_widgets: dict[str, DownloadItem] = {}
+        self._analyze_threads: list[AnalyzeThread] = []
+        self._notified_completed: set[str] = set()
+        self._force_quit = False
+        self._shut_down = False
 
         self.queue_manager = QueueManager(
             db=db,
@@ -71,13 +84,23 @@ class MainWindow(QMainWindow):
         self.queue_manager.queue_empty.connect(self._on_queue_empty)
         self.queue_manager.all_completed.connect(self._on_all_completed)
 
-        self.notification = NotificationManager(self._tray_icon(), translator)
+        self.notification = NotificationManager(
+            self._tray_icon(), translator, self
+        )
+
+        self.clipboard = ClipboardMonitor(self)
+        self.clipboard.url_detected.connect(self._on_clipboard_urls)
+        self.clipboard.set_enabled(self.settings.watch_clipboard)
+
+        self.settings_manager.add_listener(self._on_setting_changed)
+        self.app.aboutToQuit.connect(self._shutdown_once)
 
         self.setWindowTitle("LumaGrab")
         self.resize(900, 600)
         self.setAcceptDrops(True)
 
         self._build_ui()
+        self._retranslate()
         self.queue_manager.start()
 
     # ------------------------------------------------------------------
@@ -91,21 +114,25 @@ class MainWindow(QMainWindow):
         # شريط الأدوات العلوي
         toolbar = QHBoxLayout()
 
-        self.add_btn = QPushButton("+ إضافة")
+        self.add_btn = QPushButton()
         self.add_btn.clicked.connect(self._open_add_dialog)
         toolbar.addWidget(self.add_btn)
 
-        self.pause_all_btn = QPushButton("⏸ الكل")
+        self.pause_all_btn = QPushButton()
         self.pause_all_btn.clicked.connect(self._pause_all)
         toolbar.addWidget(self.pause_all_btn)
 
-        self.resume_all_btn = QPushButton("▶ الكل")
+        self.resume_all_btn = QPushButton()
         self.resume_all_btn.clicked.connect(self._resume_all)
         toolbar.addWidget(self.resume_all_btn)
 
-        self.clear_btn = QPushButton("🗑 مسح المكتمل")
+        self.clear_btn = QPushButton()
         self.clear_btn.clicked.connect(self._clear_completed)
         toolbar.addWidget(self.clear_btn)
+
+        self.history_btn = QPushButton()
+        self.history_btn.clicked.connect(self._open_history)
+        toolbar.addWidget(self.history_btn)
 
         toolbar.addStretch()
 
@@ -118,7 +145,6 @@ class MainWindow(QMainWindow):
 
         # حقل إضافة سريع
         self.url_edit = QLineEdit()
-        self.url_edit.setPlaceholderText("الصق الرابط هنا أو اسحبه…")
         self.url_edit.returnPressed.connect(self._quick_add)
         layout.addWidget(self.url_edit)
 
@@ -129,7 +155,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.list_widget, stretch=1)
 
         # شريط الحالة
-        self.status_label = self._status_label("0 نشط · 0 في الانتظار · ↓ -- KB/s")
+        self.status_label = self._status_label("")
         layout.addWidget(self.status_label)
 
     def _status_label(self, text: str):
@@ -143,13 +169,44 @@ class MainWindow(QMainWindow):
             icon_path = resource_path("icons/app.svg")
             icon = QIcon(str(icon_path)) if icon_path.exists() else QIcon()
             self._tray = TrayIcon(icon, self.translator, self)
+            self._tray.show_action.triggered.connect(self._show_from_tray)
+            self._tray.hide_action.triggered.connect(self.hide)
+            self._tray.pause_all_action.triggered.connect(self._pause_all)
+            self._tray.resume_all_action.triggered.connect(self._resume_all)
+            self._tray.settings_action.triggered.connect(self._open_settings)
+            self._tray.exit_action.triggered.connect(self._quit_app)
+            self._tray.activated.connect(self._on_tray_activated)
+
+            if QSystemTrayIcon.isSystemTrayAvailable():
+                self._tray.show()
         return self._tray
+
+    def _retranslate(self) -> None:
+        """يحدّث نصوص الواجهة عند تغيير اللغة."""
+
+        tr = self.translator.tr
+        self.setWindowTitle(tr("app.name"))
+        self.add_btn.setText(f"+ {tr('queue.add')}")
+        self.pause_all_btn.setText(f"⏸ {tr('queue.pause_all')}")
+        self.resume_all_btn.setText(f"▶ {tr('queue.resume_all')}")
+        self.clear_btn.setText(f"🗑 {tr('queue.clear_completed')}")
+        self.history_btn.setText(f"🕘 {tr('history.title')}")
+        self.settings_btn.setToolTip(tr("queue.settings"))
+        self.url_edit.setPlaceholderText(tr("add.url_placeholder"))
+        # تحديث نصوص العناصر الموجودة عند تغيير اللغة
+        for widget in self.item_widgets.values():
+            widget.refresh()
+        tray = getattr(self, "_tray", None)
+        if tray is not None:
+            tray.retranslate()
+        self._update_status()
 
     # ------------------------------------------------------------------
     # الإجراءات
     # ------------------------------------------------------------------
     def _open_add_dialog(self) -> None:
-        dlg = AddDialog(self.translator, self)
+        default_dir = self.settings.save_dir or str(download_dir())
+        dlg = AddDialog(self.translator, default_dir, self)
         if dlg.exec():
             result = dlg.result()
             self.queue_manager.add_tasks(result.tasks)
@@ -159,38 +216,71 @@ class MainWindow(QMainWindow):
         if not url:
             return
         self.url_edit.clear()
-        from app.core.url_analyzer import analyze_url
-        analysis = analyze_url(url)
-        task = DownloadTask(
-            id="",
-            url=analysis.url,
-            title=analysis.title or "غير معروف",
-            platform=analysis.platform,
-            kind=analysis.kind,
-            thumbnail_url=analysis.thumbnail_url,
-            quality=self.settings.default_quality,
-            container=self.settings.default_container,
-            state=TaskState.QUEUED,
-        )
-        self.queue_manager.add_task(task)
+        self._start_analysis([url])
+
+    def _start_analysis(self, urls: list[str]) -> None:
+        """يحلّل الروابط في الخلفية ثم يضيف المهام (بدون تجميد الواجهة)."""
+
+        urls = [u.strip() for u in urls if u and u.strip()]
+        if not urls:
+            return
+        thread = AnalyzeThread(urls, self)
+        thread.finished_signal.connect(self._on_analysis_done)
+        thread.finished.connect(lambda t=thread: self._cleanup_analysis_thread(t))
+        self._analyze_threads.append(thread)
+        _LIVE_ANALYZE_THREADS.add(thread)
+        thread.start()
+
+    def _cleanup_analysis_thread(self, thread: AnalyzeThread) -> None:
+        if thread in self._analyze_threads:
+            self._analyze_threads.remove(thread)
+        _LIVE_ANALYZE_THREADS.discard(thread)
+        thread.deleteLater()
+
+    def _on_analysis_done(self, results: list[AnalysisResult]) -> None:
+        if self._shut_down:
+            return
+        tasks: list[DownloadTask] = []
+        for result in results:
+            if not result.url:
+                continue
+            # تجاهل الروابط التي فشل تحليلها كلياً (لا عنوان ولا ميتاداتا)
+            if result.error and not result.title:
+                self.status_label.setText(result.error)
+                continue
+            tasks.append(
+                DownloadTask(
+                    id="",
+                    url=result.url,
+                    title=result.title or result.url,
+                    platform=result.platform,
+                    kind=result.kind,
+                    thumbnail_url=result.thumbnail_url,
+                    quality=normalize_quality(self.settings.default_quality),
+                    container=self.settings.default_container,
+                    subtitles=list(self.settings.subtitle_langs)
+                    if self.settings.download_subtitles
+                    else [],
+                    save_dir=self.settings.save_dir,
+                    state=TaskState.QUEUED,
+                )
+            )
+        if tasks:
+            self.queue_manager.add_tasks(tasks)
 
     def _open_settings(self) -> None:
         dlg = SettingsDialog(self.settings_manager, self.translator, self)
         dlg.exec()
 
     def _clear_completed(self) -> None:
-        self.queue_manager.db.clear_completed()
+        self.queue_manager.clear_completed()
         self._update_status()
 
     def _pause_all(self) -> None:
-        for task in self.queue_manager.get_all_tasks():
-            if task.state in (TaskState.DOWNLOADING, TaskState.ANALYZING, TaskState.PROCESSING):
-                self.queue_manager.pause_task(task.id)
+        self.queue_manager.pause_all()
 
     def _resume_all(self) -> None:
-        for task in self.queue_manager.get_all_tasks():
-            if task.state == TaskState.PAUSED:
-                self.queue_manager.resume_task(task.id)
+        self.queue_manager.resume_all()
 
     # ------------------------------------------------------------------
     # أحداث السحب والإفلات
@@ -201,30 +291,19 @@ class MainWindow(QMainWindow):
 
     def dropEvent(self, event: QDropEvent) -> None:
         mime = event.mimeData()
-        urls = []
+        urls: list[str] = []
         if mime.hasUrls():
             for u in mime.urls():
                 urls.append(u.toString())
         if mime.hasText():
             urls.extend(mime.text().splitlines())
-        from app.core.url_analyzer import analyze_url
-        for url in urls:
-            url = url.strip()
-            if not url:
-                continue
-            analysis = analyze_url(url)
-            task = DownloadTask(
-                id="",
-                url=analysis.url,
-                title=analysis.title or "غير معروف",
-                platform=analysis.platform,
-                kind=analysis.kind,
-                thumbnail_url=analysis.thumbnail_url,
-                quality=self.settings.default_quality,
-                container=self.settings.default_container,
-                state=TaskState.QUEUED,
-            )
-            self.queue_manager.add_task(task)
+        # نتعامل فقط مع روابط الويب، لا بمسارات الملفات المحلية
+        urls = [
+            u.strip()
+            for u in urls
+            if u.strip().lower().startswith(("http://", "https://"))
+        ]
+        self._start_analysis(urls)
         event.acceptProposedAction()
 
     # ------------------------------------------------------------------
@@ -242,23 +321,46 @@ class MainWindow(QMainWindow):
         item_widget.open_file_clicked.connect(self._open_file)
         item_widget.open_folder_clicked.connect(self._open_folder)
 
-        list_item = QListWidgetItem(self.list_widget)
+        list_item = QListWidgetItem()
         list_item.setSizeHint(item_widget.sizeHint())
         self.list_widget.addItem(list_item)
         self.list_widget.setItemWidget(list_item, item_widget)
 
         self.task_widgets[task_id] = list_item
+        self.item_widgets[task_id] = item_widget
         self._update_status()
 
     def _on_task_removed(self, task_id: str) -> None:
         list_item = self.task_widgets.pop(task_id, None)
         if list_item is not None:
+            # removeItemWidget يحذف الودجت المضمّن ثم نزيل الصف نفسه
+            self.list_widget.removeItemWidget(list_item)
             row = self.list_widget.row(list_item)
             if row >= 0:
                 self.list_widget.takeItem(row)
+        self.item_widgets.pop(task_id, None)
+        self._notified_completed.discard(task_id)
         self._update_status()
 
     def _on_task_updated(self, task_id: str) -> None:
+        widget = self.item_widgets.get(task_id)
+        if widget is not None:
+            widget.refresh()
+
+        # إشعار مرة واحدة عند اكتمال كل مهمة
+        task = self.queue_manager.get_task(task_id)
+        if (
+            task is not None
+            and task.state == TaskState.COMPLETED
+            and task_id not in self._notified_completed
+        ):
+            self._notified_completed.add(task_id)
+            self.notification.show_complete(
+                task.title,
+                task.output_path,
+                enabled=self.settings.notify_on_complete,
+                sound=self.settings.sound_on_complete,
+            )
         self._update_status()
 
     def _on_queue_empty(self) -> None:
@@ -268,33 +370,146 @@ class MainWindow(QMainWindow):
         self.notification.show_queue_complete(
             enabled=self.settings.notify_on_complete
         )
+        if self.settings.shutdown_when_done:
+            self._schedule_shutdown()
+
+    def _schedule_shutdown(self) -> None:
+        """يطلب إطفاء الجهاز بعد دقيقة عند اكتمال التحميلات (إن فُعّل الخيار)."""
+
+        tasks = self.queue_manager.get_all_tasks()
+        # لا نُطفئ الجهاز إن لم يكتمل أي شيء فعلياً (مثلاً أُلغي كل شيء)
+        if not any(t.state == TaskState.COMPLETED for t in tasks):
+            return
+
+        self.status_label.setText(self.translator.tr("status.shutdown_pending"))
+        try:
+            import subprocess
+            import sys
+
+            if sys.platform == "win32":
+                subprocess.Popen(
+                    ["shutdown", "/s", "/t", "60"],
+                    creationflags=0x08000000,  # CREATE_NO_WINDOW
+                )
+            elif sys.platform == "darwin":
+                subprocess.Popen(
+                    [
+                        "osascript",
+                        "-e",
+                        'tell application "System Events" to shut down',
+                    ]
+                )
+            else:
+                subprocess.Popen(["shutdown", "-h", "+1"])
+        except OSError:
+            self.status_label.setText(self.translator.tr("status.shutdown_failed"))
 
     def _update_status(self) -> None:
         tasks = self.queue_manager.get_all_tasks()
-        active = sum(1 for t in tasks if t.state.value in ("downloading", "processing"))
-        queued = sum(1 for t in tasks if t.state.value == "queued")
-        total_speed = sum(t.speed for t in tasks)
-        from app.utils.helpers import format_speed
-        self.status_label.setText(
-            f"{active} نشط · {queued} في الانتظار · ↓ {format_speed(total_speed)}"
+        active = sum(
+            1
+            for t in tasks
+            if t.state.value in ("analyzing", "downloading", "processing")
         )
+        queued = sum(1 for t in tasks if t.state.value == "queued")
+        total_speed = sum(t.speed for t in tasks if t.state.value == "downloading")
+
+        active_text = self.translator.tr("status.active", n=active)
+        queued_text = self.translator.tr("status.queued", n=queued)
+        speed_text = self.translator.tr("status.speed", speed=format_speed(total_speed))
+        self.status_label.setText(f"{active_text} · {queued_text} · {speed_text}")
+
+        tray = getattr(self, "_tray", None)
+        if tray is not None:
+            tray.update_tooltip(active, queued, format_speed(total_speed))
 
     def _open_file(self, task_id: str) -> None:
         task = self.queue_manager.get_task(task_id)
         if task and task.output_path:
-            from PySide6.QtCore import QUrl
             from PySide6.QtGui import QDesktopServices
             QDesktopServices.openUrl(QUrl.fromLocalFile(task.output_path))
 
     def _open_folder(self, task_id: str) -> None:
         task = self.queue_manager.get_task(task_id)
         if task and task.output_path:
-            from PySide6.QtCore import QUrl
             from PySide6.QtGui import QDesktopServices
-            from pathlib import Path as _Path
-            folder = str(_Path(task.output_path).parent)
+            folder = str(Path(task.output_path).parent)
             QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
 
     def _open_history(self) -> None:
         dlg = HistoryDialog(self.db, self.translator, self)
         dlg.exec()
+
+    # ------------------------------------------------------------------
+    # شريط النظام / الحافظة / الإعدادات الحيّة
+    # ------------------------------------------------------------------
+    def _show_from_tray(self) -> None:
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def _on_tray_activated(self, reason) -> None:
+        if reason in (
+            QSystemTrayIcon.ActivationReason.Trigger,
+            QSystemTrayIcon.ActivationReason.DoubleClick,
+        ):
+            self._show_from_tray()
+
+    def _quit_app(self) -> None:
+        self._force_quit = True
+        self.close()
+
+    def _on_clipboard_urls(self, urls: list[str]) -> None:
+        """يكتشف رابطاً في الحافظة ويضعه في الحقل دون إضافة تلقائية."""
+
+        if self._shut_down or not urls:
+            return
+        if self.url_edit.text().strip():
+            return
+        self.url_edit.setText(urls[0])
+        self.url_edit.setFocus()
+        self.url_edit.selectAll()
+
+    def _on_setting_changed(self, key: str, value) -> None:
+        if key == "theme":
+            self.theme_manager.set_theme(str(value))
+        elif key == "language":
+            self.translator.load(str(value))
+            direction = (
+                Qt.LayoutDirection.RightToLeft
+                if str(value) == "ar"
+                else Qt.LayoutDirection.LeftToRight
+            )
+            self.app.setLayoutDirection(direction)
+            self._retranslate()
+        elif key == "watch_clipboard":
+            self.clipboard.set_enabled(bool(value))
+        self._update_status()
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        if (
+            not self._force_quit
+            and self.settings.minimize_to_tray
+            and QSystemTrayIcon.isSystemTrayAvailable()
+        ):
+            self.hide()
+            event.ignore()
+            return
+        self._shutdown_once()
+        super().closeEvent(event)
+
+    def _shutdown_once(self) -> None:
+        if self._shut_down:
+            return
+        self._shut_down = True
+        # فصل خيوط التحليل التي لم تنتهِ بعد عن النافذة حتى لا تُحذف معها
+        for thread in list(self._analyze_threads):
+            try:
+                if not thread.wait(1200):
+                    thread.setParent(None)
+            except RuntimeError:
+                pass
+        try:
+            self.queue_manager.stop()
+        except Exception:
+            pass

@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QSize, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QPushButton,
@@ -65,10 +64,11 @@ class DownloadItem(QWidget):
         top.addStretch()
         self.pause_btn = QPushButton("⏸")
         self.pause_btn.setFixedSize(32, 32)
-        self.pause_btn.clicked.connect(lambda: self.pause_clicked.emit(self.task.id))
+        self.pause_btn.clicked.connect(self._on_pause_clicked)
         top.addWidget(self.pause_btn)
         self.cancel_btn = QPushButton("✕")
         self.cancel_btn.setFixedSize(32, 32)
+        self.cancel_btn.setToolTip(self.translator.tr("queue.cancel"))
         self.cancel_btn.clicked.connect(lambda: self.cancel_clicked.emit(self.task.id))
         top.addWidget(self.cancel_btn)
         info.addLayout(top)
@@ -93,6 +93,7 @@ class DownloadItem(QWidget):
 
         self.retry_btn = QPushButton("⟳")
         self.retry_btn.setFixedSize(32, 32)
+        self.retry_btn.setToolTip(self.translator.tr("queue.retry"))
         self.retry_btn.clicked.connect(lambda: self.retry_clicked.emit(self.task.id))
         self.retry_btn.hide()
         actions.addWidget(self.retry_btn)
@@ -125,6 +126,14 @@ class DownloadItem(QWidget):
             lbl.setStyleSheet("color: #6B6B6B; font-size: 11px;")
         return lbl
 
+    def _on_pause_clicked(self) -> None:
+        """زر واحد يتبدّل بين الإيقاف والاستئناف حسب الحالة."""
+
+        if self.task.state == TaskState.PAUSED:
+            self.resume_clicked.emit(self.task.id)
+        else:
+            self.pause_clicked.emit(self.task.id)
+
     def refresh(self) -> None:
         """يُحدث واجهة العنصر من حالة المهمة الحالية."""
 
@@ -132,23 +141,32 @@ class DownloadItem(QWidget):
 
         # العنوان والصورة
         self.title_label.setText(task.title)
-        self.title_label.setToolTip(task.title)
-        self.platform_label.setText(f"{task.platform} · {task.kind.value}")
+        self.title_label.setToolTip(
+            f"{task.title}\n{task.error}" if task.error else task.title
+        )
+        kind_key = f"kind.{task.kind.value}"
+        kind_text = self.translator.tr(kind_key)
+        if kind_text == kind_key:  # مفتاح غير مترجم → نعرض القيمة الخام
+            kind_text = task.kind.value
+        self.platform_label.setText(f"{task.platform} · {kind_text}")
         self.kind_badge.set_kind(task.kind)
-        self.thumb.set_url(task.thumbnail_url)
+        if getattr(self, "_thumb_url", None) != task.thumbnail_url:
+            self._thumb_url = task.thumbnail_url
+            self.thumb.set_url(task.thumbnail_url)
 
         # الحالة والتقدم
         state = task.state
         if state == TaskState.DOWNLOADING:
             self.progress.set_info(task.progress, task.speed, task.downloaded_bytes, task.total_bytes or 0)
             self.pause_btn.setText("⏸")
+            self.pause_btn.setToolTip(self.translator.tr("queue.pause"))
             self.pause_btn.show()
             self.cancel_btn.show()
             self.retry_btn.hide()
             self.open_file_btn.hide()
             self.open_folder_btn.hide()
         elif state == TaskState.PROCESSING:
-            self.progress.set_indeterminate()
+            self.progress.set_indeterminate(self.translator.tr("state.processing"))
             self.pause_btn.hide()
             self.cancel_btn.show()
             self.retry_btn.hide()
@@ -157,6 +175,7 @@ class DownloadItem(QWidget):
         elif state == TaskState.PAUSED:
             self.progress.set_value(task.progress)
             self.pause_btn.setText("▶")
+            self.pause_btn.setToolTip(self.translator.tr("queue.resume"))
             self.pause_btn.show()
             self.cancel_btn.show()
             self.retry_btn.hide()
@@ -184,7 +203,7 @@ class DownloadItem(QWidget):
             self.open_file_btn.hide()
             self.open_folder_btn.hide()
         else:  # QUEUED
-            self.progress.set_indeterminate()
+            self.progress.set_indeterminate(self.translator.tr("state.queued"))
             self.pause_btn.hide()
             self.cancel_btn.show()
             self.retry_btn.hide()

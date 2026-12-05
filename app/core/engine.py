@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from app.models.download_task import DownloadTask, ErrorInfo, TaskState, VideoKind
+from app.models.download_task import DownloadTask, ErrorInfo, VideoKind
 
 
 @dataclass
@@ -28,11 +28,12 @@ class AnalysisResult:
     kind: VideoKind
     duration: Optional[int] = None  # seconds
     thumbnail_url: Optional[str] = None
-    available_heights: list[int] = None  # tipo: list[int]
-    available_fps: list[int] = None  # tipo: list[int]
+    available_heights: Optional[list[int]] = None
+    available_fps: Optional[list[int]] = None
     is_playlist: bool = False
     playlist_count: Optional[int] = None
-    entries: list[dict] = None  # عناصر القائمة (مختصر)
+    entries: Optional[list[dict]] = None  # عناصر القائمة (مختصر)
+    error: Optional[str] = None  # رسالة خطأ التحليل إن فشل
 
     def __post_init__(self) -> None:
         if self.available_heights is None:

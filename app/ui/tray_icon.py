@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QSystemTrayIcon, QMenu
 
@@ -42,9 +41,24 @@ class TrayIcon(QSystemTrayIcon):
         self._menu.addSeparator()
         self._menu.addAction(self.exit_action)
 
+    def retranslate(self) -> None:
+        """يحدّث نصوص قائمة شريط النظام عند تغيير اللغة."""
+
+        tr = self.translator.tr
+        self.show_action.setText(tr("tray.show"))
+        self.hide_action.setText(tr("tray.hide"))
+        self.pause_all_action.setText(tr("tray.pause_all"))
+        self.resume_all_action.setText(tr("tray.resume_all"))
+        self.settings_action.setText(tr("tray.settings"))
+        self.exit_action.setText(tr("tray.exit"))
+
     def update_tooltip(self, active: int, queued: int, speed: str) -> None:
         """يُحدث تلميح أيقونة النظام."""
 
+        tr = self.translator.tr
         self.setToolTip(
-            f"LumaGrab\n{active} نشط · {queued} في الانتظار · ↓ {speed}"
+            "LumaGrab\n"
+            f"{tr('status.active', n=active)} · "
+            f"{tr('status.queued', n=queued)} · "
+            f"{tr('status.speed', speed=speed)}"
         )
