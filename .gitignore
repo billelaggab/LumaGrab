@@ -33,6 +33,9 @@ env/
 *.dll
 *.manifest
 
+# 7-Zip standalone extractor is needed to unpack the bundled ffmpeg archive
+!assets/bin/7zr.exe
+
 # --- IDE ---
 .idea/
 .vscode/

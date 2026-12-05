@@ -106,7 +106,7 @@ A simple and reliable desktop application for downloading video and audio conten
 | Python | 3.10 or newer |
 | PySide6 | 6.6 or newer |
 | yt-dlp | 2025.1.1 or newer |
-| ffmpeg | Auto-installed from `files/` or downloaded on demand; otherwise in PATH or `assets/bin/` |
+| ffmpeg | Auto-installed offline from `files/` using bundled `7zr`; PATH or `assets/bin/` also supported |
 
 ---
 
@@ -133,7 +133,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-> **FFmpeg — automatic:** no manual copying is needed. On first launch LumaGrab extracts the bundled `files/ffmpeg-git-essentials.7z` into the user data folder (`%LOCALAPPDATA%\...\bin` or `./data/bin` in portable mode). If 7-Zip is unavailable, it downloads an official build automatically. You can also place `ffmpeg.exe`/`ffprobe.exe` in `assets/bin/`.
+> **FFmpeg — automatic & offline:** no manual copying and no extra installation is needed. On first launch LumaGrab extracts the bundled `files/ffmpeg-git-essentials.7z` into the user data folder (`%LOCALAPPDATA%\...\bin` or `./data/bin` in portable mode) using the bundled `assets/bin/7zr.exe`. Downloading an official build is only a last-resort fallback. You can also place `ffmpeg.exe`/`ffprobe.exe` in `assets/bin/`.
 
 ### Portable Mode
 

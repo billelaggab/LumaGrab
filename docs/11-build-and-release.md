@@ -33,7 +33,7 @@ ruff
 pyinstaller>=6.0
 ***
 
-ffmpeg ليس حزمة pip، وهو ملف تنفيذي يوضع في PATH أو في `assets/bin/`.
+ffmpeg ليس حزمة pip، وهو ملف تنفيذي يوضع في PATH أو في `assets/bin/`. يستخرج التطبيق الأرشيف المرفق تلقائياً باستخدام `assets/bin/7zr.exe` المضمّن (Public Domain).
 
 ## التحزيم بـ PyInstaller
 
@@ -51,7 +51,7 @@ pyinstaller build/lumagrab.spec --noconfirm
 - استبعاد وحدات Qt غير المستخدمة (`QtWebEngine`، `QtQuick`، `Qt3D`…) لتقليل الحجم.
 - `console=False` للإصدار النهائي، و`True` لبناء التصحيح.
 - الوصول للموارد عبر `paths.resource_path()` الذي يعالج `sys._MEIPASS`.
-- وضع ffmpeg في `assets/bin/` ضمن الحزمة (انظر الترخيص).
+- وضع ffmpeg في `assets/bin/` ضمن الحزمة (انظر الترخيص)، مع `assets/bin/7zr.exe` لفكّ الأرشيف المرفق.
 
 ### الحجم المتوقع
 100–200MB بعد التحزيم (معظمها Qt). يُخفَّض بالاستبعاد وضغط المثبّت.

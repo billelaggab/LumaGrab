@@ -78,6 +78,25 @@ def test_install_bundled_ffmpeg_without_archive(tmp_path, monkeypatch):
     assert ffmpeg_mod.install_bundled_ffmpeg() is None
 
 
+def test_seven_zip_prefers_bundled(tmp_path, monkeypatch):
+    bundled = tmp_path / ffmpeg_mod._exe("7zr")
+    bundled.write_bytes(b"binary")
+
+    monkeypatch.setattr(paths, "bin_path", lambda name: bundled)
+    monkeypatch.setattr(shutil, "which", lambda name: "C:/tools/7z.exe")
+
+    assert ffmpeg_mod._seven_zip() == str(bundled)
+
+
+def test_seven_zip_falls_back_to_path(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "bin_path", lambda name: tmp_path / "missing" / name)
+    monkeypatch.setattr(
+        shutil, "which", lambda name: "C:/tools/7z.exe" if name == "7z" else None
+    )
+
+    assert ffmpeg_mod._seven_zip() == "C:/tools/7z.exe"
+
+
 def test_bad_zip_is_ignored(tmp_path):
     archive = tmp_path / "ffmpeg.zip"
     archive.write_bytes(b"not a zip")

@@ -106,7 +106,7 @@
 | Python | 3.10 أو أحدث |
 | PySide6 | 6.6 أو أحدث |
 | yt-dlp | 2025.1.1 أو أحدث |
-| ffmpeg | يُثبّت تلقائياً من `files/` أو يُنزّل عند الطلب، وإلا في PATH أو `assets/bin/` |
+| ffmpeg | يُثبّت تلقائياً دون إنترنت من `files/` عبر `7zr` المرفق، ويدعم أيضاً PATH أو `assets/bin/` |
 
 ---
 
@@ -133,7 +133,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-> **FFmpeg — تلقائي:** لا حاجة لنسخ أي ملف يدوياً. عند أول تشغيل يستخرج LumaGrab الأرشيف المرفق `files/ffmpeg-git-essentials.7z` إلى مجلد بيانات المستخدم (`%LOCALAPPDATA%\...\bin` أو `./data/bin` في وضع Portable). وإن لم يتوفر 7-Zip ينزّل بناءً رسمياً تلقائياً. يمكنك أيضاً وضع `ffmpeg.exe`/`ffprobe.exe` في `assets/bin/`.
+> **FFmpeg — تلقائي ودون إنترنت:** لا حاجة لنسخ أي ملف يدوياً ولا لتثبيت إضافي. عند أول تشغيل يستخرج LumaGrab الأرشيف المرفق `files/ffmpeg-git-essentials.7z` إلى مجلد بيانات المستخدم (`%LOCALAPPDATA%\...\bin` أو `./data/bin` في وضع Portable) باستخدام `assets/bin/7zr.exe` المرفق. تنزيل بناء رسمي يبقى خياراً أخيراً فقط. يمكنك أيضاً وضع `ffmpeg.exe`/`ffprobe.exe` في `assets/bin/`.
 
 ### وضع Portable
 

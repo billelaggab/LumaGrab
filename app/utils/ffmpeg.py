@@ -82,7 +82,13 @@ def _find_installed(directory: Path) -> Optional[Path]:
 
 
 def _seven_zip() -> Optional[str]:
-    """يبحث عن أداة 7-Zip في PATH أو مسارات التثبيت الشائعة."""
+    """يبحث عن أداة 7-Zip: النسخة المرفقة ثم PATH ثم مسارات التثبيت."""
+
+    from app.utils.paths import bin_path
+
+    bundled = bin_path(_exe("7zr"))
+    if bundled.exists():
+        return str(bundled)
 
     for name in ("7z", "7za", "7zr"):
         found = shutil.which(name)
