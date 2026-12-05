@@ -31,8 +31,9 @@ from app.core.ytdlp_engine import YtDlpEngine
 from app.i18n.translator import Translator
 from app.models.download_task import DownloadTask, TaskState
 from app.models.app_settings import AppSettings
-from app.ui.add_dialog import AddDialog, AnalyzeThread, FfmpegInstallThread
+from app.ui.add_dialog import AddDialog, AnalyzeThread
 from app.ui.download_item import DownloadItem
+from app.ui.ffmpeg_install import FfmpegInstaller
 from app.ui.history_dialog import HistoryDialog
 from app.ui.notification import NotificationManager
 from app.ui.settings_dialog import SettingsDialog
@@ -74,7 +75,7 @@ class MainWindow(QMainWindow):
         self._notified_completed: set[str] = set()
         self._force_quit = False
         self._shut_down = False
-        self._ffmpeg_thread: FfmpegInstallThread | None = None
+        self._ffmpeg_installer: FfmpegInstaller | None = None
 
         self.queue_manager = QueueManager(
             db=db,
@@ -105,6 +106,7 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._retranslate()
         self.queue_manager.start()
+        self._auto_install_ffmpeg()
 
     # ------------------------------------------------------------------
     # واجهة المستخدم
@@ -211,7 +213,8 @@ class MainWindow(QMainWindow):
         self.settings_btn.setToolTip(tr("queue.settings"))
         self.url_edit.setPlaceholderText(tr("add.url_placeholder"))
         self.ffmpeg_banner_label.setText(tr("warn.ffmpeg_missing"))
-        if self._ffmpeg_thread is None:
+        if self._ffmpeg_installer is None:
+            self.ffmpeg_banner_btn.setVisible(True)
             self.ffmpeg_banner_btn.setText(tr("ffmpeg.install"))
             self.ffmpeg_banner.setVisible(not ffmpeg_available())
         # تحديث نصوص العناصر الموجودة عند تغيير اللغة
@@ -237,29 +240,47 @@ class MainWindow(QMainWindow):
             result = dlg.result()
             self.queue_manager.add_tasks(result.tasks)
 
-    def _install_ffmpeg(self) -> None:
-        """ينزّل ffmpeg في الخلفية لتوفير الجودات العالية."""
+    def _auto_install_ffmpeg(self) -> None:
+        """يجهّز ffmpeg تلقائياً عند الإقلاع إن كان غائباً."""
 
-        if self._ffmpeg_thread is not None:
+        if ffmpeg_available():
+            self.ffmpeg_banner.setVisible(False)
             return
         self.ffmpeg_banner.setVisible(True)
+        self.ffmpeg_banner_label.setText(
+            self.translator.tr("status.ffmpeg_preparing")
+        )
+        self.ffmpeg_banner_btn.setVisible(False)
+        self._start_ffmpeg_install()
+
+    def _install_ffmpeg(self) -> None:
+        """يعيد محاولة تثبيت ffmpeg يدوياً."""
+
+        self.ffmpeg_banner.setVisible(True)
+        self.ffmpeg_banner_label.setText(self.translator.tr("warn.ffmpeg_missing"))
+        self.ffmpeg_banner_btn.setVisible(True)
         self.ffmpeg_banner_btn.setEnabled(False)
         self.ffmpeg_banner_btn.setText(self.translator.tr("ffmpeg.installing"))
+        self._start_ffmpeg_install()
 
-        thread = FfmpegInstallThread(self)
-        thread.finished_signal.connect(self._on_ffmpeg_installed)
-        thread.finished.connect(thread.deleteLater)
-        self._ffmpeg_thread = thread
-        thread.start()
+    def _start_ffmpeg_install(self) -> None:
+        if self._ffmpeg_installer is not None:
+            return
+        installer = FfmpegInstaller()
+        installer.finished.connect(self._on_ffmpeg_installed)
+        self._ffmpeg_installer = installer
+        installer.start()
 
     def _on_ffmpeg_installed(self, success: bool) -> None:
-        self._ffmpeg_thread = None
+        self._ffmpeg_installer = None
         if success:
             self.ffmpeg_banner.setVisible(False)
             return
+        self.ffmpeg_banner.setVisible(True)
+        self.ffmpeg_banner_label.setText(self.translator.tr("ffmpeg.failed"))
+        self.ffmpeg_banner_btn.setVisible(True)
         self.ffmpeg_banner_btn.setEnabled(True)
         self.ffmpeg_banner_btn.setText(self.translator.tr("ffmpeg.retry"))
-        self.ffmpeg_banner_label.setText(self.translator.tr("ffmpeg.failed"))
 
     def _quick_add(self) -> None:
         url = self.url_edit.text().strip()

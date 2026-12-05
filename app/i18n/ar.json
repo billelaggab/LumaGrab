@@ -25,6 +25,7 @@
   "status.percent": "{percent}%",
   "status.shutdown_pending": "سيتم إطفاء الجهاز خلال 60 ثانية.",
   "status.shutdown_failed": "تعذّر جدولة إطفاء الجهاز.",
+  "status.ffmpeg_preparing": "جارٍ تجهيز FFmpeg للتحميل بجودة عالية…",
   "add.title": "إضافة تحميل",
   "add.url_placeholder": "الصق الرابط(الروابط) هنا... (رابط في كل سطر)",
   "add.analyze": "تحليل",

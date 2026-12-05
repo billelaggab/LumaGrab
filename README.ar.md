@@ -133,6 +133,8 @@ pip install -r requirements.txt
 python main.py
 ```
 
+> **FFmpeg — تلقائي:** لا حاجة لنسخ أي ملف يدوياً. عند أول تشغيل يستخرج LumaGrab الأرشيف المرفق `files/ffmpeg-git-essentials.7z` إلى مجلد بيانات المستخدم (`%LOCALAPPDATA%\...\bin` أو `./data/bin` في وضع Portable). وإن لم يتوفر 7-Zip ينزّل بناءً رسمياً تلقائياً. يمكنك أيضاً وضع `ffmpeg.exe`/`ffprobe.exe` في `assets/bin/`.
+
 ### وضع Portable
 
 أنشئ ملف فارغ باسم `portable.flag` في جذر المشروع لحفظ البيانات في `./data/` بدلاً من `%APPDATA%/LumaGrab/`.
@@ -141,7 +143,7 @@ python main.py
 
 ## 🧪 الاختبار
 
-يحتوي المشروع على **75 اختبار وحدة** covering جميع الطبقات:
+يحتوي المشروع على **90 اختبار وحدة** covering جميع الطبقات:
 
 ```bash
 # شغل جميع الاختبارات
@@ -174,7 +176,7 @@ LumaGrab/
 │   └── 📁 utils/                 # دوال مساعدة
 │
 ├── 📁 assets/                    # أيقونات، خطوط، أصوات، ffmpeg
-├── 📁 tests/                     # 75 اختبار وحدة
+├── 📁 tests/                     # 90 اختبار وحدة
 ├── 📁 docs/                      # التوثيق المعماري (14 ملف)
 ├── 📁 build/                     # مخرجات التحزيم
 └── 📁 files/                     # yt-dlp + ffmpeg

@@ -25,6 +25,7 @@
   "status.percent": "{percent}%",
   "status.shutdown_pending": "The system will shut down in 60 seconds.",
   "status.shutdown_failed": "Could not schedule system shutdown.",
+  "status.ffmpeg_preparing": "Preparing FFmpeg for high-quality downloads…",
   "add.title": "Add Download",
   "add.url_placeholder": "Paste URL(s) here... (one per line)",
   "add.analyze": "Analyze",

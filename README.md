@@ -133,6 +133,8 @@ pip install -r requirements.txt
 python main.py
 ```
 
+> **FFmpeg — automatic:** no manual copying is needed. On first launch LumaGrab extracts the bundled `files/ffmpeg-git-essentials.7z` into the user data folder (`%LOCALAPPDATA%\...\bin` or `./data/bin` in portable mode). If 7-Zip is unavailable, it downloads an official build automatically. You can also place `ffmpeg.exe`/`ffprobe.exe` in `assets/bin/`.
+
 ### Portable Mode
 
 Create an empty file named `portable.flag` in the project root to save data in `./data/` instead of `%APPDATA%/LumaGrab/`.
@@ -141,7 +143,7 @@ Create an empty file named `portable.flag` in the project root to save data in `
 
 ## 🧪 Testing
 
-The project includes **75 unit tests** covering all layers:
+The project includes **90 unit tests** covering all layers:
 
 ```bash
 # Run all tests

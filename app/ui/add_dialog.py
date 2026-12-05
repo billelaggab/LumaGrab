@@ -6,7 +6,6 @@ from dataclasses import dataclass
 
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
-    QApplication,
     QCheckBox,
     QDialog,
     QDialogButtonBox,
@@ -26,6 +25,7 @@ from app.core.engine import AnalysisResult
 from app.core.ytdlp_engine import YtDlpEngine
 from app.i18n.translator import Translator
 from app.models.download_task import DownloadTask, TaskState, VideoKind
+from app.ui.ffmpeg_install import FfmpegInstaller
 from app.utils.ffmpeg import ffmpeg_available
 from app.utils.helpers import format_seconds
 from app.utils.timeutil import utcnow
@@ -84,22 +84,6 @@ class AnalyzeThread(QThread):
         self.finished_signal.emit(results)
 
 
-class FfmpegInstallThread(QThread):
-    """ينزّل ffmpeg ويثبّته دون تجميد الواجهة."""
-
-    finished_signal = Signal(bool)
-
-    def run(self) -> None:
-        from app.utils.ffmpeg import ensure_ffmpeg
-
-        try:
-            self.finished_signal.emit(
-                bool(ensure_ffmpeg(download=True, force_download=True))
-            )
-        except Exception:
-            self.finished_signal.emit(False)
-
-
 class AddDialog(QDialog):
     """نافذة إضافة روابط للتحميل."""
 
@@ -117,7 +101,7 @@ class AddDialog(QDialog):
         self.setWindowTitle(self.translator.tr("add.title"))
         self.setMinimumWidth(600)
         self._analyses: list[AnalysisResult] = []
-        self._ffmpeg_thread: FfmpegInstallThread | None = None
+        self._ffmpeg_installer: FfmpegInstaller | None = None
 
         self._build_ui()
 
@@ -250,19 +234,18 @@ class AddDialog(QDialog):
     def _install_ffmpeg(self) -> None:
         """يبدأ تنزيل ffmpeg في الخلفية."""
 
-        if self._ffmpeg_thread is not None:
+        if self._ffmpeg_installer is not None:
             return
         self.install_ffmpeg_btn.setEnabled(False)
         self.install_ffmpeg_btn.setText(self.translator.tr("ffmpeg.installing"))
 
-        thread = FfmpegInstallThread(QApplication.instance())
-        thread.finished_signal.connect(self._on_ffmpeg_installed)
-        thread.finished.connect(thread.deleteLater)
-        self._ffmpeg_thread = thread
-        thread.start()
+        installer = FfmpegInstaller()
+        installer.finished.connect(self._on_ffmpeg_installed)
+        self._ffmpeg_installer = installer
+        installer.start()
 
     def _on_ffmpeg_installed(self, success: bool) -> None:
-        self._ffmpeg_thread = None
+        self._ffmpeg_installer = None
         if success:
             self.ffmpeg_row.setVisible(False)
             return
