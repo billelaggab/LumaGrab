@@ -6,7 +6,7 @@ __pycache__/
 *$py.class
 *.so
 .Python
-build/
+build/*
 develop-eggs/
 dist/
 downloads/
@@ -32,6 +32,10 @@ env/
 *.exe
 *.dll
 *.manifest
+
+# Keep the build recipe even though build outputs and *.spec are ignored
+!build/lumagrab.spec
+!build/version_info.txt
 
 # 7-Zip standalone extractor is needed to unpack the bundled ffmpeg archive
 !assets/bin/7zr.exe

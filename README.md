@@ -112,6 +112,10 @@ A simple and reliable desktop application for downloading video and audio conten
 
 ## 📦 Installation & Usage
 
+### Windows (prebuilt)
+
+Download `LumaGrab-0.1.0-win64.zip` from [Releases](https://github.com/billelaggab/lumagrab/releases), extract it anywhere, and run `LumaGrab.exe`. Python and FFmpeg are **not** required on the target machine; FFmpeg is prepared automatically on first launch.
+
 ### From Source (Development)
 
 ```bash
@@ -143,7 +147,7 @@ Create an empty file named `portable.flag` in the project root to save data in `
 
 ## 🧪 Testing
 
-The project includes **90 unit tests** covering all layers:
+The project includes **93 unit tests** covering all layers:
 
 ```bash
 # Run all tests

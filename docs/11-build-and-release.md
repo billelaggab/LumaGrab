@@ -54,7 +54,28 @@ pyinstaller build/lumagrab.spec --noconfirm
 - وضع ffmpeg في `assets/bin/` ضمن الحزمة (انظر الترخيص)، مع `assets/bin/7zr.exe` لفكّ الأرشيف المرفق.
 
 ### الحجم المتوقع
-100–200MB بعد التحزيم (معظمها Qt). يُخفَّض بالاستبعاد وضغط المثبّت.
+حوالي 190MB بعد التحزيم (معظمها Qt)، وقرابة 104MB كملف ZIP. يُخفَّض بالاستبعاد وضغط المثبّت. لا تُضمَّن `ffmpeg.exe` مباشرة في الحزمة؛ يُضمَّن فقط `assets/bin/7zr.exe` مع `files/ffmpeg-git-essentials.7z` ليُستخرج ffmpeg عند أول تشغيل.
+
+### التحقق قبل النشر
+```powershell
+# شغّل الاختبارات
+python -m pytest tests/ -q
+
+# ابنِ النسخة
+python -m PyInstaller build/lumagrab.spec --noconfirm --clean
+
+# اختبر أن ffmpeg يُستخرج دون إنترنت: أنشئ portable.flag بجانب LumaGrab.exe
+New-Item -ItemType File dist\LumaGrab\portable.flag
+# شغّل dist\LumaGrab\LumaGrab.exe ثم تحقق من dist\LumaGrab\data\bin\ffmpeg.exe
+```
+
+### نشر الإصدار على GitHub
+```powershell
+# إنشاء الأرشيف
+Compress-Archive -Path dist\LumaGrab\* -DestinationPath dist\LumaGrab-0.1.0-win64.zip
+# ثم أنشئ Release (أو أضف الأصل إلى إصدار موجود) وارفع الملف كـ Asset
+gh release create v0.1.0 dist\LumaGrab-0.1.0-win64.zip --title "LumaGrab v0.1.0" --notes-file RELEASE_NOTES.md
+```
 
 ## المثبّت
 
