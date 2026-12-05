@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import zipfile
@@ -69,6 +70,12 @@ def _archive_locations() -> list[Path]:
     from app.utils.paths import _app_base_dir, resource_path
 
     locations = [resource_path("bin"), _app_base_dir() / "files"]
+    # داخل حزم PyInstaller تذهب datas إلى مجلد _MEIPASS (عادة _internal).
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        locations.append(Path(meipass) / "files")
+    locations.append(_app_base_dir() / "_internal" / "files")
+
     unique: list[Path] = []
     for location in locations:
         if location.exists() and location not in unique:

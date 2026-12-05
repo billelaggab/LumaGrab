@@ -1,6 +1,7 @@
 """اختبارات كشف/تثبيت ffmpeg دون شبكة."""
 
 import shutil
+import sys
 import zipfile
 
 from app.utils import ffmpeg as ffmpeg_mod
@@ -95,6 +96,18 @@ def test_seven_zip_falls_back_to_path(tmp_path, monkeypatch):
     )
 
     assert ffmpeg_mod._seven_zip() == "C:/tools/7z.exe"
+
+
+def test_archive_locations_include_meipass_files(tmp_path, monkeypatch):
+    meipass = tmp_path / "_internal"
+    archive_dir = meipass / "files"
+    archive_dir.mkdir(parents=True)
+
+    monkeypatch.setattr(paths, "resource_path", lambda rel: tmp_path / "assets" / rel)
+    monkeypatch.setattr(paths, "_app_base_dir", lambda: tmp_path)
+    monkeypatch.setattr(sys, "_MEIPASS", str(meipass), raising=False)
+
+    assert archive_dir in ffmpeg_mod._archive_locations()
 
 
 def test_bad_zip_is_ignored(tmp_path):
