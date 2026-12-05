@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Optional
+
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -112,6 +114,9 @@ class SettingsDialog(QDialog):
                 break
         download_layout.addRow(self.translator.tr("settings.default_quality"), self.quality_combo)
 
+        self.fps_combo = self._fps_combo(self.settings.default_fps)
+        download_layout.addRow(self.translator.tr("settings.default_fps"), self.fps_combo)
+
         self.container_combo = self._combo(
             ["MP4", "MKV"], (self.settings.default_container or "mp4").upper()
         )
@@ -160,6 +165,17 @@ class SettingsDialog(QDialog):
             cb.setCurrentText(current)
         return cb
 
+    def _fps_combo(self, current: Optional[int]):
+        cb = QComboBox()
+        cb.addItem(self.translator.tr("fps.original"), None)
+        for fps in (24, 30, 60):
+            cb.addItem(self.translator.tr(f"fps.{fps}"), fps)
+        for index in range(cb.count()):
+            if cb.itemData(index) == current:
+                cb.setCurrentIndex(index)
+                break
+        return cb
+
     def _load_values(self) -> None:
         pass  # القيم تُحمّل في _build_ui من self.settings
 
@@ -186,6 +202,7 @@ class SettingsDialog(QDialog):
                 "speed_limit_kbps": self.speed_spin.value(),
                 "max_retries": self.retries_spin.value(),
                 "default_quality": normalize_quality(self.quality_combo.currentText()),
+                "default_fps": self.fps_combo.currentData(),
                 "default_container": self.container_combo.currentText().lower(),
                 "notify_on_complete": self.notify_check.isChecked(),
                 "sound_on_complete": self.sound_check.isChecked(),

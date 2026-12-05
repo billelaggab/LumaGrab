@@ -179,6 +179,34 @@ def test_retry_stops_at_max_retries():
     db.close()
 
 
+def test_remove_failed_task():
+    """المهمة الفاشلة يمكن حذفها من الطابور والواجهة."""
+
+    import tempfile
+    from pathlib import Path
+    from app.core.history import HistoryDB
+
+    tmp = Path(tempfile.mkdtemp()) / "test.db"
+    db = HistoryDB(tmp)
+    settings = SettingsManager()
+    qm = QueueManager(db=db, settings_manager=settings, engine_factory=lambda: FakeEngine())
+
+    task = make_task("task-remove")
+    qm.add_task(task)
+    task.state = TaskState.FAILED
+    task.error = "boom"
+
+    removed: list[str] = []
+    qm.task_removed.connect(removed.append)
+
+    qm.remove_task("task-remove")
+
+    assert qm.get_task("task-remove") is None
+    assert removed == ["task-remove"]
+
+    db.close()
+
+
 def test_restore_in_progress_tasks():
     """استعادة المهام التي كانت جارية وقت الإغلاق إلى QUEUED."""
 

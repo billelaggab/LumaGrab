@@ -36,10 +36,10 @@ def main() -> int:
     if icon_path.exists():
         app.setWindowIcon(QIcon(str(icon_path)))
 
-    # تحميل الخط العربي وتطبيقه على واجهة التطبيق
+    # تحميل خط Tajawal بكل أوزانه وتطبيقه على واجهة التطبيق
     try:
-        from PySide6.QtGui import QFontDatabase, QFont
-        # تحميل أي خط عربي متاح (أولوية لـ Tajawal، بديل Cairo)
+        from PySide6.QtGui import QFont, QFontDatabase
+
         arabic_fonts = [
             resource_path("fonts/Tajawal-Regular.ttf"),
             resource_path("fonts/Tajawal-Medium.ttf"),
@@ -47,15 +47,21 @@ def main() -> int:
             resource_path("fonts/Tajawal-Black.ttf"),
             resource_path("fonts/Cairo-Regular.ttf"),
         ]
+        family: str | None = None
+        # نُسجّل كل الأوزان (لا نتوقف عند أول ملف) حتى يعمل Medium/Bold/Black
         for font_path in arabic_fonts:
-            if font_path.exists():
-                font_id = QFontDatabase.addApplicationFont(str(font_path))
-                if font_id != -1:
-                    families = QFontDatabase.applicationFontFamilies(font_id)
-                    if families:
-                        # تطبيق الخط على التطبيق بالكامل
-                        app.setFont(QFont(families[0], 10))
-                        break
+            if not font_path.exists():
+                continue
+            font_id = QFontDatabase.addApplicationFont(str(font_path))
+            if font_id == -1:
+                continue
+            families = QFontDatabase.applicationFontFamilies(font_id)
+            if families and family is None:
+                family = families[0]
+        if family:
+            font = QFont(family, 11)
+            font.setStyleStrategy(QFont.StyleStrategy.PreferAntialias)
+            app.setFont(font)
     except Exception:
         pass
 

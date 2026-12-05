@@ -5,9 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QIcon
+from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
+    QAbstractItemView,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -115,9 +116,31 @@ class MainWindow(QMainWindow):
         central = QWidget()
         self.setCentralWidget(central)
         layout = QVBoxLayout(central)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(8)
 
         # شريط الأدوات العلوي
         toolbar = QHBoxLayout()
+        toolbar.setSpacing(8)
+
+        self.brand_label = QLabel("LumaGrab")
+        self.brand_label.setObjectName("brand")
+        brand_icon = QLabel()
+        logo_path = resource_path("icons/app.svg")
+        if logo_path.exists():
+            pixmap = QPixmap(str(logo_path))
+            if not pixmap.isNull():
+                brand_icon.setPixmap(
+                    pixmap.scaled(
+                        22,
+                        22,
+                        Qt.AspectRatioMode.KeepAspectRatio,
+                        Qt.TransformationMode.SmoothTransformation,
+                    )
+                )
+        toolbar.addWidget(brand_icon)
+        toolbar.addWidget(self.brand_label)
+        toolbar.addSpacing(8)
 
         self.add_btn = QPushButton()
         self.add_btn.clicked.connect(self._open_add_dialog)
@@ -135,23 +158,27 @@ class MainWindow(QMainWindow):
         self.clear_btn.clicked.connect(self._clear_completed)
         toolbar.addWidget(self.clear_btn)
 
-        self.history_btn = QPushButton()
-        self.history_btn.clicked.connect(self._open_history)
-        toolbar.addWidget(self.history_btn)
-
         toolbar.addStretch()
 
-        self.settings_btn = QPushButton("⚙")
-        self.settings_btn.setFixedSize(32, 32)
+        self.settings_btn = QPushButton()
         self.settings_btn.clicked.connect(self._open_settings)
         toolbar.addWidget(self.settings_btn)
 
         layout.addLayout(toolbar)
 
-        # حقل إضافة سريع
+        # صف إضافة سريع: حقل الرابط + زر الإضافة
+        url_row = QHBoxLayout()
+        url_row.setSpacing(8)
         self.url_edit = QLineEdit()
         self.url_edit.returnPressed.connect(self._quick_add)
-        layout.addWidget(self.url_edit)
+        url_row.addWidget(self.url_edit, stretch=1)
+
+        self.quick_add_btn = QPushButton()
+        self.quick_add_btn.setObjectName("accent")
+        self.quick_add_btn.setMinimumHeight(34)
+        self.quick_add_btn.clicked.connect(self._quick_add)
+        url_row.addWidget(self.quick_add_btn)
+        layout.addLayout(url_row)
 
         # تنبيه غياب ffmpeg (يظهر فقط عند الحاجة)
         self.ffmpeg_banner = QWidget()
@@ -170,12 +197,22 @@ class MainWindow(QMainWindow):
         # قائمة التحميلات (QListWidget لدعم QWidget كعناصر)
         self.list_widget = QListWidget()
         self.list_widget.setSpacing(6)
-        self.list_widget.setAlternatingRowColors(True)
+        self.list_widget.setAlternatingRowColors(False)
+        self.list_widget.setSelectionMode(
+            QAbstractItemView.SelectionMode.NoSelection
+        )
+        self.list_widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         layout.addWidget(self.list_widget, stretch=1)
 
-        # شريط الحالة
+        # شريط الحالة + زر السجل
+        status_row = QHBoxLayout()
+        status_row.setSpacing(8)
         self.status_label = self._status_label("")
-        layout.addWidget(self.status_label)
+        status_row.addWidget(self.status_label, stretch=1)
+        self.history_btn = QPushButton()
+        self.history_btn.clicked.connect(self._open_history)
+        status_row.addWidget(self.history_btn)
+        layout.addLayout(status_row)
 
     def _status_label(self, text: str):
         from PySide6.QtWidgets import QLabel
@@ -206,11 +243,14 @@ class MainWindow(QMainWindow):
         tr = self.translator.tr
         self.setWindowTitle(tr("app.name"))
         self.add_btn.setText(f"+ {tr('queue.add')}")
-        self.pause_all_btn.setText(f"⏸ {tr('queue.pause_all')}")
-        self.resume_all_btn.setText(f"▶ {tr('queue.resume_all')}")
-        self.clear_btn.setText(f"🗑 {tr('queue.clear_completed')}")
-        self.history_btn.setText(f"🕘 {tr('history.title')}")
+        self.pause_all_btn.setText(tr("queue.pause_all"))
+        self.resume_all_btn.setText(tr("queue.resume_all"))
+        self.clear_btn.setText(tr("queue.clear_completed"))
+        self.history_btn.setText(tr("history.title"))
+        self.settings_btn.setText(tr("queue.settings"))
         self.settings_btn.setToolTip(tr("queue.settings"))
+        self.quick_add_btn.setText(tr("queue.add"))
+        self.quick_add_btn.setToolTip(tr("queue.add"))
         self.url_edit.setPlaceholderText(tr("add.url_placeholder"))
         self.ffmpeg_banner_label.setText(tr("warn.ffmpeg_missing"))
         if self._ffmpeg_installer is None:
@@ -234,6 +274,7 @@ class MainWindow(QMainWindow):
             self.translator,
             default_dir,
             self.settings.default_quality,
+            self.settings.default_fps,
             self,
         )
         if dlg.exec():
@@ -328,6 +369,7 @@ class MainWindow(QMainWindow):
                     kind=result.kind,
                     thumbnail_url=result.thumbnail_url,
                     quality=normalize_quality(self.settings.default_quality),
+                    fps=self.settings.default_fps,
                     container=self.settings.default_container,
                     subtitles=list(self.settings.subtitle_langs)
                     if self.settings.download_subtitles
@@ -389,6 +431,7 @@ class MainWindow(QMainWindow):
         item_widget.resume_clicked.connect(self.queue_manager.resume_task)
         item_widget.cancel_clicked.connect(self.queue_manager.cancel_task)
         item_widget.retry_clicked.connect(self.queue_manager.retry_task)
+        item_widget.remove_clicked.connect(self.queue_manager.remove_task)
         item_widget.open_file_clicked.connect(self._open_file)
         item_widget.open_folder_clicked.connect(self._open_folder)
 

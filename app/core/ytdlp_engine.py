@@ -13,6 +13,7 @@ from app.core.engine import (
     DownloadResult,
     EngineHooks,
 )
+from app.core.progress_tracker import ProgressTracker
 from app.models.app_settings import AppSettings
 from app.models.download_task import (
     DownloadTask,
@@ -36,8 +37,7 @@ class YtDlpEngine(BaseEngine):
     def __init__(self) -> None:
         self._cancel_flag = threading.Event()
         self._current_task_id: Optional[str] = None
-        self._downloaded_by_file: dict[str, int] = {}  # filename -> bytes
-        self._total_expected: Optional[int] = None
+        self._progress = ProgressTracker()
         # حد السرعة لهذه المهمة بالبايت/ثانية (يُحقن من QueueManager)
         self.per_task_ratelimit: int = 0
         # تُحقن من QueueManager قبل التحميل؛ القيم الافتراضية تسمح بالاستخدام المستقل.
@@ -129,8 +129,7 @@ class YtDlpEngine(BaseEngine):
 
         self._cancel_flag.clear()
         self._current_task_id = task.id
-        self._downloaded_by_file = {}
-        self._total_expected = None
+        self._progress.reset()
 
         from app.core.format_builder import build_ytdlp_opts
         from app.utils.ffmpeg import ensure_ffmpeg
@@ -155,6 +154,16 @@ class YtDlpEngine(BaseEngine):
         def progress_hook(d: dict) -> None:
             if self._cancel_flag.is_set():
                 raise _Cancel()
+            # نُجمّع تقدم الفيديو والصوت في نسبة واحدة مستقرة قبل تمريره للواجهة
+            info = self._progress.update(d)
+            if info is not None:
+                percent, speed, eta, downloaded, total = info
+                d["_percent"] = percent
+                d["_speed"] = speed
+                d["speed"] = speed
+                d["eta"] = eta
+                d["downloaded_bytes"] = downloaded
+                d["total_bytes"] = total
             original_progress(d)
 
         ydl_opts["progress_hooks"] = [progress_hook]

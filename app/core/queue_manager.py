@@ -64,14 +64,17 @@ class DownloadWorker(QThread):
                 if not _downloading_emitted:
                     _downloading_emitted = True
                     self.signals.state_changed.emit(task.id, TaskState.DOWNLOADING.value)
-                percent = d.get("_percent", 0.0)
-                speed = d.get("_speed", 0.0)
+                percent = d.get("_percent")
+                downloaded = int(d.get("downloaded_bytes") or 0)
+                total = int(d.get("total_bytes") or 0)
+                if percent is None:
+                    # بعض المحركات لا ترسل النسبة؛ نحسبها من الحجمين
+                    percent = (100.0 * downloaded / total) if total else 0.0
+                speed = d.get("speed") or d.get("_speed") or 0.0
                 eta = d.get("eta")
-                downloaded = d.get("downloaded_bytes", 0)
-                total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
                 self.signals.progress.emit(
                     task.id, float(percent), float(speed),
-                    int(eta) if eta else 0, int(downloaded), int(total),
+                    int(eta) if eta else 0, downloaded, total,
                 )
             # عند "finished" لا نرسل state_changed؛ سينتقل إلى COMPLETED عبر إشارة finished
 
@@ -288,6 +291,30 @@ class QueueManager(QObject):
         self._retry_pending.discard(task_id)
         self.db.add_to_queue(task, self._next_position())
         self.task_updated.emit(task_id)
+        self._schedule()
+
+    def remove_task(self, task_id: str) -> None:
+        """يحذف مهمة من الطابور والواجهة (للمهام المنتهية أو الملغاة)."""
+
+        task = self._get_task(task_id)
+        if not task:
+            return
+
+        # مهمة ما زالت حيّة: نُلغيها أولًا (cancel_task تُزيلها وتُصدر task_removed)
+        if task.state in (
+            TaskState.QUEUED,
+            TaskState.ANALYZING,
+            TaskState.DOWNLOADING,
+            TaskState.PROCESSING,
+            TaskState.PAUSED,
+        ):
+            self.cancel_task(task_id)
+            return
+
+        self._tasks.pop(task_id, None)
+        self._retry_pending.discard(task_id)
+        self.db.remove_from_queue(task_id)
+        self.task_removed.emit(task_id)
         self._schedule()
 
     # ------------------------------------------------------------------

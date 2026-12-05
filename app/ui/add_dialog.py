@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Optional
 
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
@@ -92,12 +93,14 @@ class AddDialog(QDialog):
         translator: Translator,
         default_save_dir: str = "",
         default_quality: str = "1080p",
+        default_fps: Optional[int] = None,
         parent=None,
     ) -> None:
         super().__init__(parent)
         self.translator = translator
         self._default_save_dir = default_save_dir
         self._default_quality = default_quality
+        self._default_fps = default_fps
         self.setWindowTitle(self.translator.tr("add.title"))
         self.setMinimumWidth(600)
         self._analyses: list[AnalysisResult] = []
@@ -140,6 +143,9 @@ class AddDialog(QDialog):
             QUALITY_TO_LABEL.get(normalize_quality(self._default_quality), "1080p"),
         )
         opts_layout.addRow(self.translator.tr("add.quality"), self.quality_combo)
+
+        self.fps_combo = self._fps_combo(self._default_fps)
+        opts_layout.addRow(self.translator.tr("add.fps"), self.fps_combo)
 
         self.container_combo = self._combo(["MP4", "MKV"], "MP4")
         opts_layout.addRow(self.translator.tr("add.container"), self.container_combo)
@@ -201,6 +207,20 @@ class AddDialog(QDialog):
         cb.addItems(items)
         if current in items:
             cb.setCurrentText(current)
+        return cb
+
+    def _fps_combo(self, current: Optional[int]):
+        """قائمة معدل الإطارات؛ القيمة المخزنة عدد صحيح أو None للأصلي."""
+
+        from PySide6.QtWidgets import QComboBox
+        cb = QComboBox()
+        cb.addItem(self.translator.tr("fps.original"), None)
+        for fps in (24, 30, 60):
+            cb.addItem(self.translator.tr(f"fps.{fps}"), fps)
+        for index in range(cb.count()):
+            if cb.itemData(index) == current:
+                cb.setCurrentIndex(index)
+                break
         return cb
 
     def _analyze(self) -> None:
@@ -273,13 +293,14 @@ class AddDialog(QDialog):
     def _preview_row(self, analysis: AnalysisResult) -> QHBoxLayout:
         row = QHBoxLayout()
 
-        # الأيقونة / النوع
+        # النوع
         kind_lbl = QLabel()
         kind_lbl.setFixedWidth(100)
-        emoji = {"video": "🎬", "reel": "📱", "audio": "🎵", "direct": "🔗"}.get(
-            analysis.kind.value, "🎬"
-        )
-        kind_lbl.setText(f"{emoji} {analysis.kind.value}")
+        kind_key = f"kind.{analysis.kind.value}"
+        kind_text = self.translator.tr(kind_key)
+        if kind_text == kind_key:
+            kind_text = analysis.kind.value
+        kind_lbl.setText(kind_text)
         row.addWidget(kind_lbl)
 
         # العنوان
@@ -324,6 +345,7 @@ class AddDialog(QDialog):
                 kind=kind,
                 thumbnail_url=analysis.thumbnail_url,
                 quality=quality,
+                fps=self.fps_combo.currentData(),
                 container=self.container_combo.currentText().lower(),
                 audio_format=self.audio_combo.currentText().lower() if kind == VideoKind.AUDIO else None,
                 subtitles=["en"] if self.subtitles_check.isChecked() else [],
