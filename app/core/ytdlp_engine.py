@@ -133,9 +133,11 @@ class YtDlpEngine(BaseEngine):
         self._total_expected = None
 
         from app.core.format_builder import build_ytdlp_opts
-        from app.utils.paths import archive_path, ffmpeg_path
+        from app.utils.ffmpeg import ensure_ffmpeg
+        from app.utils.paths import archive_path
 
-        ffmpeg = ffmpeg_path()
+        # تثبيت تلقائي صامت من الأرشيف المرفق عند غياب ffmpeg.
+        ffmpeg = ensure_ffmpeg()
         ffmpeg_location = str(ffmpeg) if ffmpeg else None
 
         ydl_opts = build_ytdlp_opts(

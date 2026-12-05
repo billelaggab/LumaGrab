@@ -131,7 +131,11 @@
   "update.no_update": "yt-dlp is up to date.",
   "update.revert": "Revert to bundled version",
   "update.check_now": "Check for updates",
-  "warn.ffmpeg_missing": "ffmpeg not found. Some features will be limited.",
+  "warn.ffmpeg_missing": "FFmpeg is missing — high-quality downloads (1080p+) need it.",
   "warn.fps_conversion": "FPS conversion is slow (re-encoding).",
-  "warn.quality_4k_mp4": "4K with MP4 may not play in all players. MKV is recommended."
+  "warn.quality_4k_mp4": "4K with MP4 may not play in all players. MKV is recommended.",
+  "ffmpeg.install": "Install FFmpeg",
+  "ffmpeg.installing": "Installing FFmpeg…",
+  "ffmpeg.retry": "Retry FFmpeg",
+  "ffmpeg.failed": "FFmpeg installation failed. Install it manually and add it to PATH."
 }

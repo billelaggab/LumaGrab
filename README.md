@@ -106,7 +106,7 @@ A simple and reliable desktop application for downloading video and audio conten
 | Python | 3.10 or newer |
 | PySide6 | 6.6 or newer |
 | yt-dlp | 2025.1.1 or newer |
-| ffmpeg | External executable (in PATH or `assets/bin/`) |
+| ffmpeg | Auto-installed from `files/` or downloaded on demand; otherwise in PATH or `assets/bin/` |
 
 ---
 

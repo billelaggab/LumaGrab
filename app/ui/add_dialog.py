@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QDialog,
     QDialogButtonBox,
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTextEdit,
     QVBoxLayout,
+    QWidget,
 )
 
 from app.config import normalize_quality
@@ -24,8 +26,22 @@ from app.core.engine import AnalysisResult
 from app.core.ytdlp_engine import YtDlpEngine
 from app.i18n.translator import Translator
 from app.models.download_task import DownloadTask, TaskState, VideoKind
+from app.utils.ffmpeg import ffmpeg_available
 from app.utils.helpers import format_seconds
 from app.utils.timeutil import utcnow
+
+# خرائط نصوص قائمة الجودة إلى القيم الداخلية
+QUALITY_LABELS = {
+    "Best": "best",
+    "4K": "2160p",
+    "1440p": "1440p",
+    "1080p": "1080p",
+    "720p": "720p",
+    "480p": "480p",
+    "360p": "360p",
+    "Audio Only": "audio",
+}
+QUALITY_TO_LABEL = {value: label for label, value in QUALITY_LABELS.items()}
 
 
 @dataclass
@@ -68,6 +84,22 @@ class AnalyzeThread(QThread):
         self.finished_signal.emit(results)
 
 
+class FfmpegInstallThread(QThread):
+    """ينزّل ffmpeg ويثبّته دون تجميد الواجهة."""
+
+    finished_signal = Signal(bool)
+
+    def run(self) -> None:
+        from app.utils.ffmpeg import ensure_ffmpeg
+
+        try:
+            self.finished_signal.emit(
+                bool(ensure_ffmpeg(download=True, force_download=True))
+            )
+        except Exception:
+            self.finished_signal.emit(False)
+
+
 class AddDialog(QDialog):
     """نافذة إضافة روابط للتحميل."""
 
@@ -75,14 +107,17 @@ class AddDialog(QDialog):
         self,
         translator: Translator,
         default_save_dir: str = "",
+        default_quality: str = "1080p",
         parent=None,
     ) -> None:
         super().__init__(parent)
         self.translator = translator
         self._default_save_dir = default_save_dir
+        self._default_quality = default_quality
         self.setWindowTitle(self.translator.tr("add.title"))
         self.setMinimumWidth(600)
         self._analyses: list[AnalysisResult] = []
+        self._ffmpeg_thread: FfmpegInstallThread | None = None
 
         self._build_ui()
 
@@ -117,8 +152,8 @@ class AddDialog(QDialog):
         opts_layout = QFormLayout(opts)
 
         self.quality_combo = self._combo(
-            ["Best", "4K", "1440p", "1080p", "720p", "480p", "360p", "Audio Only"],
-            "1080p",
+            list(QUALITY_LABELS),
+            QUALITY_TO_LABEL.get(normalize_quality(self._default_quality), "1080p"),
         )
         opts_layout.addRow(self.translator.tr("add.quality"), self.quality_combo)
 
@@ -130,6 +165,20 @@ class AddDialog(QDialog):
 
         self.subtitles_check = QCheckBox(self.translator.tr("add.subtitles"))
         opts_layout.addRow(self.translator.tr("add.subtitles"), self.subtitles_check)
+
+        # تنبيه ffmpeg + زر تثبيت (يظهر فقط عند غيابه)
+        self.ffmpeg_row = QWidget()
+        ffmpeg_layout = QHBoxLayout(self.ffmpeg_row)
+        ffmpeg_layout.setContentsMargins(0, 0, 0, 0)
+        self.ffmpeg_warning = QLabel(self.translator.tr("warn.ffmpeg_missing"))
+        self.ffmpeg_warning.setWordWrap(True)
+        self.ffmpeg_warning.setStyleSheet("color: #D64545;")
+        ffmpeg_layout.addWidget(self.ffmpeg_warning, 1)
+        self.install_ffmpeg_btn = QPushButton(self.translator.tr("ffmpeg.install"))
+        self.install_ffmpeg_btn.clicked.connect(self._install_ffmpeg)
+        ffmpeg_layout.addWidget(self.install_ffmpeg_btn)
+        opts_layout.addRow("", self.ffmpeg_row)
+        self.ffmpeg_row.setVisible(not ffmpeg_available())
 
         layout.addWidget(opts)
 
@@ -197,6 +246,29 @@ class AddDialog(QDialog):
         )
         if folder:
             self.save_dir_edit.setText(folder)
+
+    def _install_ffmpeg(self) -> None:
+        """يبدأ تنزيل ffmpeg في الخلفية."""
+
+        if self._ffmpeg_thread is not None:
+            return
+        self.install_ffmpeg_btn.setEnabled(False)
+        self.install_ffmpeg_btn.setText(self.translator.tr("ffmpeg.installing"))
+
+        thread = FfmpegInstallThread(QApplication.instance())
+        thread.finished_signal.connect(self._on_ffmpeg_installed)
+        thread.finished.connect(thread.deleteLater)
+        self._ffmpeg_thread = thread
+        thread.start()
+
+    def _on_ffmpeg_installed(self, success: bool) -> None:
+        self._ffmpeg_thread = None
+        if success:
+            self.ffmpeg_row.setVisible(False)
+            return
+        self.install_ffmpeg_btn.setEnabled(True)
+        self.install_ffmpeg_btn.setText(self.translator.tr("ffmpeg.retry"))
+        self.ffmpeg_warning.setText(self.translator.tr("ffmpeg.failed"))
 
     def _on_analyzed(self, analyses: list[AnalysisResult]) -> None:
         self._analyses = analyses

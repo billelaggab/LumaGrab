@@ -106,7 +106,7 @@
 | Python | 3.10 أو أحدث |
 | PySide6 | 6.6 أو أحدث |
 | yt-dlp | 2025.1.1 أو أحدث |
-| ffmpeg | خارجي (في PATH أو `assets/bin/`) |
+| ffmpeg | يُثبّت تلقائياً من `files/` أو يُنزّل عند الطلب، وإلا في PATH أو `assets/bin/` |
 
 ---
 

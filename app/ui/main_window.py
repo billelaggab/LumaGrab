@@ -9,6 +9,7 @@ from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
@@ -30,13 +31,14 @@ from app.core.ytdlp_engine import YtDlpEngine
 from app.i18n.translator import Translator
 from app.models.download_task import DownloadTask, TaskState
 from app.models.app_settings import AppSettings
-from app.ui.add_dialog import AddDialog, AnalyzeThread
+from app.ui.add_dialog import AddDialog, AnalyzeThread, FfmpegInstallThread
 from app.ui.download_item import DownloadItem
 from app.ui.history_dialog import HistoryDialog
 from app.ui.notification import NotificationManager
 from app.ui.settings_dialog import SettingsDialog
 from app.ui.theme_manager import ThemeManager
 from app.ui.tray_icon import TrayIcon
+from app.utils.ffmpeg import ffmpeg_available
 from app.utils.helpers import format_speed
 from app.utils.paths import download_dir, resource_path
 
@@ -72,6 +74,7 @@ class MainWindow(QMainWindow):
         self._notified_completed: set[str] = set()
         self._force_quit = False
         self._shut_down = False
+        self._ffmpeg_thread: FfmpegInstallThread | None = None
 
         self.queue_manager = QueueManager(
             db=db,
@@ -148,6 +151,20 @@ class MainWindow(QMainWindow):
         self.url_edit.returnPressed.connect(self._quick_add)
         layout.addWidget(self.url_edit)
 
+        # تنبيه غياب ffmpeg (يظهر فقط عند الحاجة)
+        self.ffmpeg_banner = QWidget()
+        banner_layout = QHBoxLayout(self.ffmpeg_banner)
+        banner_layout.setContentsMargins(0, 0, 0, 0)
+        self.ffmpeg_banner_label = QLabel()
+        self.ffmpeg_banner_label.setWordWrap(True)
+        self.ffmpeg_banner_label.setStyleSheet("color: #D64545;")
+        banner_layout.addWidget(self.ffmpeg_banner_label, 1)
+        self.ffmpeg_banner_btn = QPushButton()
+        self.ffmpeg_banner_btn.clicked.connect(self._install_ffmpeg)
+        banner_layout.addWidget(self.ffmpeg_banner_btn)
+        layout.addWidget(self.ffmpeg_banner)
+        self.ffmpeg_banner.setVisible(not ffmpeg_available())
+
         # قائمة التحميلات (QListWidget لدعم QWidget كعناصر)
         self.list_widget = QListWidget()
         self.list_widget.setSpacing(6)
@@ -193,6 +210,10 @@ class MainWindow(QMainWindow):
         self.history_btn.setText(f"🕘 {tr('history.title')}")
         self.settings_btn.setToolTip(tr("queue.settings"))
         self.url_edit.setPlaceholderText(tr("add.url_placeholder"))
+        self.ffmpeg_banner_label.setText(tr("warn.ffmpeg_missing"))
+        if self._ffmpeg_thread is None:
+            self.ffmpeg_banner_btn.setText(tr("ffmpeg.install"))
+            self.ffmpeg_banner.setVisible(not ffmpeg_available())
         # تحديث نصوص العناصر الموجودة عند تغيير اللغة
         for widget in self.item_widgets.values():
             widget.refresh()
@@ -206,10 +227,39 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     def _open_add_dialog(self) -> None:
         default_dir = self.settings.save_dir or str(download_dir())
-        dlg = AddDialog(self.translator, default_dir, self)
+        dlg = AddDialog(
+            self.translator,
+            default_dir,
+            self.settings.default_quality,
+            self,
+        )
         if dlg.exec():
             result = dlg.result()
             self.queue_manager.add_tasks(result.tasks)
+
+    def _install_ffmpeg(self) -> None:
+        """ينزّل ffmpeg في الخلفية لتوفير الجودات العالية."""
+
+        if self._ffmpeg_thread is not None:
+            return
+        self.ffmpeg_banner.setVisible(True)
+        self.ffmpeg_banner_btn.setEnabled(False)
+        self.ffmpeg_banner_btn.setText(self.translator.tr("ffmpeg.installing"))
+
+        thread = FfmpegInstallThread(self)
+        thread.finished_signal.connect(self._on_ffmpeg_installed)
+        thread.finished.connect(thread.deleteLater)
+        self._ffmpeg_thread = thread
+        thread.start()
+
+    def _on_ffmpeg_installed(self, success: bool) -> None:
+        self._ffmpeg_thread = None
+        if success:
+            self.ffmpeg_banner.setVisible(False)
+            return
+        self.ffmpeg_banner_btn.setEnabled(True)
+        self.ffmpeg_banner_btn.setText(self.translator.tr("ffmpeg.retry"))
+        self.ffmpeg_banner_label.setText(self.translator.tr("ffmpeg.failed"))
 
     def _quick_add(self) -> None:
         url = self.url_edit.text().strip()

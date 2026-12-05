@@ -67,14 +67,17 @@ def bin_path(name: str) -> Path:
 
 
 def ffmpeg_path() -> Optional[Path]:
-    """يكشف مسار ffmpeg: assets/bin → PATH."""
+    """يكشف مسار ffmpeg: assets/bin → بيانات التطبيق → PATH."""
 
-    # 1. assets/bin/ffmpeg(.exe)
-    # 2. PATH
-    bin_ffmpeg = bin_path("ffmpeg.exe" if os.name == "nt" else "ffmpeg")
-    if bin_ffmpeg.exists():
-        return bin_ffmpeg
-    # 3. PATH
+    filename = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+    candidates = [
+        bin_path(filename),                 # نسخة مرفقة مع التطبيق
+        app_data_dir() / "bin" / filename,  # نسخة استُخرجت/ثُبّتت لاحقاً
+    ]
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+
     import shutil
 
     found = shutil.which("ffmpeg")

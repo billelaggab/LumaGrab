@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
+from app.config import normalize_quality
 from app.models.download_task import VideoKind
 from app.utils.paths import download_dir
 
@@ -21,43 +22,48 @@ QUALITY_HEIGHTS = {
 }
 
 
-def build_format(height: Optional[int], fps: Optional[int]) -> str:
-    """بناء سلسلة `format` لـ yt-dlp.
+def _filters(height: Optional[int], fps: Optional[int]) -> str:
+    """مرشحات yt-dlp للارتفاع ومعدل الإطارات."""
 
-    يختار ستريم الفيديو بناءً على الارتفاع ومعدل الإطارات دون إعادة ترميز.
-    الستريم الصوتي يُضاف تلقائياً (+ba) مع fallbacks متدرجة.
-    """
-
-    parts = ["bv*"]
+    parts: list[str] = []
     if height is not None:
         parts.append(f"[height<={height}]")
     if fps is not None:
         parts.append(f"[fps<={fps}]")
-    parts.append("+ba")
-
-    # fallbacks متدرجة
-    fallback_parts = ["b"]
-    if height is not None:
-        fallback_parts.append(f"[height<={height}]")
-    if fps is not None:
-        fallback_parts.append(f"[fps<={fps}]")
-
-    return "".join(parts) + "/" + "".join(fallback_parts) + "/b"
+    return "".join(parts)
 
 
-def build_single_format(height: Optional[int], fps: Optional[int]) -> str:
+def build_format(height: Optional[int], fps: Optional[int], container: str = "mp4") -> str:
+    """بناء سلسلة `format` لـ yt-dlp.
+
+    يفضّل أفضل فيديو + أفضل صوت ثم يدمجهما (يتطلب ffmpeg)، مع fallbacks
+    متدرجة تبدأ بالصيغ المتوافقة مع الحاوية المختارة.
+    """
+
+    filters = _filters(height, fps)
+    merged = f"bv*{filters}+ba"
+
+    if (container or "").strip().lower() == "mp4":
+        # مسارات mp4/m4a تُدمج مباشرة دون تحويل غير متوقع إلى mkv.
+        merged = f"bv*{filters}[ext=mp4]+ba[ext=m4a]/{merged}"
+
+    # آخر بديل: ملف واحد (فيديو+صوت) عند تعذّر الدمج.
+    return f"{merged}/b{filters}"
+
+
+def build_single_format(
+    height: Optional[int], fps: Optional[int], container: str = "mp4"
+) -> str:
     """صيغة ملف واحد (بدون دمج) تُستخدم عند غياب ffmpeg.
 
     الدمج بين مسار فيديو ومسار صوت يتطلب ffmpeg، لذا نختار أفضل ملف
     واحد متاح يحتوي على الصوت والصورة معاً.
     """
 
-    parts = ["b"]
-    if height is not None:
-        parts.append(f"[height<={height}]")
-    if fps is not None:
-        parts.append(f"[fps<={fps}]")
-    return "".join(parts) + "/b"
+    filters = _filters(height, fps)
+    if (container or "").strip().lower() == "mp4":
+        return f"b{filters}[ext=mp4]/b{filters}"
+    return f"b{filters}"
 
 
 def build_outtmpl(template: str, save_dir: str) -> str:
@@ -157,13 +163,15 @@ def build_ytdlp_opts(
                 "preferredquality": task.audio_quality,
             })
     else:
-        height = QUALITY_HEIGHTS.get(task.quality)
+        quality = normalize_quality(task.quality)
+        height = QUALITY_HEIGHTS.get(quality)
+        container = (task.container or "mp4").strip().lower()
         if ffmpeg_available:
-            opts["format"] = build_format(height, task.fps)
-            opts["merge_output_format"] = task.container
+            opts["format"] = build_format(height, task.fps, container)
+            opts["merge_output_format"] = container
         else:
             # بدون ffmpeg نختار ملفاً واحداً يحتوي الصوت والصورة.
-            opts["format"] = build_single_format(height, task.fps)
+            opts["format"] = build_single_format(height, task.fps, container)
 
     if task.subtitles:
         opts.update(

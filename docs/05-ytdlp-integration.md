@@ -30,13 +30,16 @@
 معدل الإطارات يُختار **على مستوى الستريم** عبر فلتر `[fps<=N]` دون أي إعادة ترميز. هذا سريع ولا يضر بالجودة.
 
 ***python
-def build_format(height: int | None, fps: int | None) -> str:
+def build_format(height: int | None, fps: int | None, container: str = "mp4") -> str:
     f = ""
     if height:
         f += f"[height<={height}]"
     if fps:
         f += f"[fps<={fps}]"
-    return f"bv*{f}+ba/b{f}/b"       # fallback متدرج
+    merged = f"bv*{f}+ba"
+    if container == "mp4":                     # توافق أفضل مع MP4
+        merged = f"bv*{f}[ext=mp4]+ba[ext=m4a]/{merged}"
+    return f"{merged}/b{f}"                    # fallback لملف واحد
 ***
 
 ### جدول الجودات
@@ -54,6 +57,7 @@ def build_format(height: int | None, fps: int | None) -> str:
 
 ### نقاط مهمة
 - `[fps<=N]` يعني "أقصى N". إن لم يوجد ستريم مناسب يعود لـ fallback، وتُعرض للمستخدم الجودة الفعلية المحمّلة.
+- **بدون ffmpeg** لا يمكن دمج الفيديو مع الصوت؛ أفضل ستريم تدريجي على YouTube غالبًا 360p/720p، لذلك يثبّت التطبيق ffmpeg تلقائياً من `files/` (أو ينزّله بزر "تثبيت FFmpeg").
 - بعض المنصات لا تعطي معلومة `fps`، والفلتر قد يستبعد ستريمات صالحة. لذلك الـ fallback الأخير `/b` ضروري.
 - **4K غالبًا VP9 أو AV1**، وهذه لا تتوافق دائمًا مع MP4 في كل المشغلات. تُعرض تنبيهًا عند اختيار 4K مع MP4، ويُقترح MKV.
 
@@ -243,7 +247,7 @@ def build_opts(task, settings, hooks) -> dict:
                     "preferredcodec": task.audio_format,
                     "preferredquality": task.audio_quality})
     else:
-        opts["format"] = build_format(height, task.fps)
+        opts["format"] = build_format(height, task.fps, task.container)
         opts["merge_output_format"] = task.container
     if task.subtitles:
         opts.update(writesubtitles=True, writeautomaticsub=True,
