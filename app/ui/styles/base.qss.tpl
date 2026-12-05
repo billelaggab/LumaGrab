@@ -32,6 +32,7 @@ QPushButton[accent="true"] {
     font-size: {{typo_base}}px;
     font-weight: {{typo_weight_medium}};
     min-height: {{btn_height}}px;
+    height: {{btn_height}}px;
 }
 
 QPushButton#accent:hover,
@@ -69,6 +70,7 @@ QPushButton {
     font-size: {{typo_base}}px;
     font-weight: {{typo_weight_normal}};
     min-height: {{btn_height}}px;
+    height: {{btn_height}}px;
 }
 
 QPushButton:hover {
@@ -137,6 +139,7 @@ QLineEdit, QTextEdit, QComboBox, QSpinBox, QDoubleSpinBox {
     selection-background-color: {{accent}};
     selection-color: {{accent_text}};
     min-height: {{input_height}}px;
+    height: {{input_height}}px;
 }
 
 QLineEdit:hover, QTextEdit:hover, QComboBox:hover, QSpinBox:hover, QDoubleSpinBox:hover {
@@ -195,7 +198,8 @@ QListView::item {
     background: transparent;
     border: none;
     padding: 0;
-    margin: {{spacing_xs}}px 0;
+    margin: 2px 0;
+    min-height: 80px;
 }
 
 QListView::item:selected {
@@ -209,6 +213,7 @@ QWidget#downloadItem {
     background: {{surface}};
     border: 1px solid {{border}};
     border-radius: {{radius_lg}}px;
+    min-height: 80px;
 }
 
 QWidget#downloadItem:hover {

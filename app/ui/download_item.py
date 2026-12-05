@@ -60,7 +60,7 @@ class DownloadItem(QWidget):
         main.setSpacing(SPACING["md"])
 
         # الصورة المصغرة - مع نسبة عرض لارتفاع حسب نوع المحتوى
-        self.thumb = ThumbnailLabel(self.cache, kind=task.kind, base_size=160)
+        self.thumb = ThumbnailLabel(self.cache, kind=self.task.kind, base_size=160)
         main.addWidget(self.thumb, 0, Qt.AlignmentFlag.AlignVCenter)
 
         # جسم البطاقة: رأس (شارة + عنوان + أزرار) ثم الإحصاءات ثم شريط التقدم

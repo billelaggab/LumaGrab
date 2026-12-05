@@ -154,10 +154,10 @@ TYPOGRAPHY = {
     "size": {
         "xs": 11,
         "sm": 12,
-        "base": 16,
-        "lg": 18,
-        "xl": 21,
-        "xxl": 26,
+        "base": 14,
+        "lg": 16,
+        "xl": 18,
+        "xxl": 22,
     },
     "weight": {
         "normal": 400,
@@ -250,8 +250,8 @@ def all_tokens(theme_name: str) -> dict[str, str]:
     result["radius_xl"] = str(RADIUS["xl"])
 
     # Add derived/constant tokens
-    result["btn_height"] = str(2 * SPACING["lg"])
-    result["input_height"] = "36"
+    result["btn_height"] = "24"
+    result["input_height"] = "24"
     result["input_focus_pad"] = str(SPACING["md"] + 4)
     result["icon_btn_size"] = "36"
     result["icon_md"] = str(ICON_SIZE["md"])
