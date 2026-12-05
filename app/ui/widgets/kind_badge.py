@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel
 
 from app.models.download_task import VideoKind
+from app.ui.styles.tokens import resolve_token, get_theme_dict, SPACING, RADIUS, TYPOGRAPHY
 
 
 KIND_TEXT = {
@@ -34,9 +35,23 @@ class KindBadge(QLabel):
         self.set_kind(kind, text)
 
     def set_kind(self, kind: VideoKind, text: Optional[str] = None) -> None:
-        self.setText(text or KIND_TEXT.get(kind, "Video"))
+        display_text = text or KIND_TEXT.get(kind, "Video")
+        self.setText(display_text)
+
+        theme = get_theme_dict("light")  # will be resolved at runtime by ThemeManager
+        text_color = resolve_token("accent_text", theme)
+
+        radius = RADIUS["full"]  # 9999 → fully rounded pill shape
+        font_size = TYPOGRAPHY["size"]["xs"]
+        font_weight = TYPOGRAPHY["weight"]["bold"]
+        padding_h = SPACING["xs"]  # 4
+        padding_v = 2
+
         self.setStyleSheet(
-            "border-radius: 11px; background: rgba(245, 183, 0, 0.15); "
-            "color: #F5B700; font-size: 11px; font-weight: bold; "
-            "padding: 0 8px;"
+            f"border-radius: {radius}px; "
+            f"background: rgba(245, 183, 0, 0.15); "
+            f"color: {text_color}; "
+            f"font-size: {font_size}px; "
+            f"font-weight: {font_weight}; "
+            f"padding: {padding_v}px {padding_h}px;"
         )

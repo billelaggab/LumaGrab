@@ -5,6 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QLabel, QProgressBar, QVBoxLayout, QWidget
 
+from app.ui.styles.tokens import SPACING, RADIUS, TYPOGRAPHY
 from app.utils.helpers import format_bytes, format_seconds, format_speed
 
 
@@ -15,12 +16,12 @@ class SpeedProgressBar(QWidget):
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(3)
+        layout.setSpacing(SPACING["xs"])
 
         self.bar = QProgressBar(self)
         self.bar.setObjectName("itemProgress")
         self.bar.setTextVisible(False)
-        self.bar.setFixedHeight(6)
+        self.bar.setFixedHeight(SPACING["xs"])
         self.bar.setRange(0, 100)
         self.bar.setInvertedAppearance(
             self.layoutDirection() == Qt.LayoutDirection.RightToLeft
@@ -28,6 +29,10 @@ class SpeedProgressBar(QWidget):
 
         self.label = QLabel("0%")
         self.label.setObjectName("itemStats")
+        self.label.setStyleSheet(
+            f"font-size: {TYPOGRAPHY['size']['xs']}px; "
+            f"font-weight: {TYPOGRAPHY['weight']['medium']};"
+        )
         self._apply_direction()
 
         layout.addWidget(self.bar)

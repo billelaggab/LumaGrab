@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from typing import Optional
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
+    QColorDialog,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -23,6 +26,7 @@ from PySide6.QtWidgets import (
 from app.config import normalize_quality
 from app.core.settings_manager import SettingsManager
 from app.i18n.translator import Translator
+from app.ui.styles.tokens import SPACING, RADIUS, TYPOGRAPHY
 
 
 class SettingsDialog(QDialog):
@@ -46,12 +50,16 @@ class SettingsDialog(QDialog):
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(SPACING["md"], SPACING["md"], SPACING["md"], SPACING["md"])
+        layout.setSpacing(SPACING["md"])
 
         tabs = QTabWidget()
 
         # التبويب العام
         general = QWidget()
         general_layout = QFormLayout(general)
+        general_layout.setVerticalSpacing(SPACING["md"])
+        general_layout.setHorizontalSpacing(SPACING["lg"])
 
         self.lang_combo = self._combo(["en", "ar"], self.settings.language)
         general_layout.addRow(self.translator.tr("settings.language"), self.lang_combo)
@@ -82,11 +90,26 @@ class SettingsDialog(QDialog):
         self.tray_check.setChecked(self.settings.minimize_to_tray)
         general_layout.addRow(self.translator.tr("settings.minimize_to_tray"), self.tray_check)
 
+        # اختيار اللون المميز
+        accent_row = QWidget()
+        accent_layout = QHBoxLayout(accent_row)
+        accent_layout.setContentsMargins(0, 0, 0, 0)
+        self.accent_color_preview = QPushButton()
+        self.accent_color_preview.setFixedSize(28, 28)
+        self.accent_color_preview.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._update_accent_preview(self.settings.accent_color)
+        self.accent_color_preview.clicked.connect(self._pick_accent_color)
+        accent_layout.addWidget(self.accent_color_preview)
+        accent_layout.addStretch()
+        general_layout.addRow(self.translator.tr("settings.accent_color"), accent_row)
+
         tabs.addTab(general, self.translator.tr("settings.general"))
 
         # التبويب التحميل
         download = QWidget()
         download_layout = QFormLayout(download)
+        download_layout.setVerticalSpacing(SPACING["md"])
+        download_layout.setHorizontalSpacing(SPACING["lg"])
 
         self.concurrent_spin = QSpinBox()
         self.concurrent_spin.setRange(1, 10)
@@ -127,6 +150,8 @@ class SettingsDialog(QDialog):
         # التبويب السلوك
         behavior = QWidget()
         behavior_layout = QFormLayout(behavior)
+        behavior_layout.setVerticalSpacing(SPACING["md"])
+        behavior_layout.setHorizontalSpacing(SPACING["lg"])
 
         self.notify_check = QCheckBox(self.translator.tr("settings.notify_complete"))
         self.notify_check.setChecked(self.settings.notify_on_complete)
@@ -152,11 +177,32 @@ class SettingsDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(self.translator.tr("common.ok"))
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(self.translator.tr("common.cancel"))
+        ok_btn = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        ok_btn.setText(self.translator.tr("common.ok"))
+        ok_btn.setObjectName("accent")
+        cancel_btn = buttons.button(QDialogButtonBox.StandardButton.Cancel)
+        cancel_btn.setText(self.translator.tr("common.cancel"))
         buttons.accepted.connect(self._save_and_accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+
+    def _update_accent_preview(self, color: str) -> None:
+        """تحديث زر معاينة اللون."""
+        self.accent_color_preview.setStyleSheet(
+            f"background-color: {color}; border: 1px solid #888; border-radius: 4px;"
+        )
+
+    def _pick_accent_color(self) -> None:
+        """فتح مربع حوار اختيار اللون."""
+        current_color = QColor(self.settings.accent_color)
+        color = QColorDialog.getColor(current_color, self, self.translator.tr("settings.accent_color"))
+        if color.isValid():
+            hex_color = color.name(QColor.NameFormat.HexRgb)
+            self.settings.accent_color = hex_color
+            self._update_accent_preview(hex_color)
+            # تحديث الثيم فوراً
+            from app.ui.theme_manager import ThemeManager
+            ThemeManager.instance().set_accent_color(hex_color)
 
     def _combo(self, items: list[str], current: str):
         cb = QComboBox()
@@ -168,7 +214,7 @@ class SettingsDialog(QDialog):
     def _fps_combo(self, current: Optional[int]):
         cb = QComboBox()
         cb.addItem(self.translator.tr("fps.original"), None)
-        for fps in (24, 30, 60):
+        for fps in (24, 25, 30, 48, 50, 60, 120):
             cb.addItem(self.translator.tr(f"fps.{fps}"), fps)
         for index in range(cb.count()):
             if cb.itemData(index) == current:
@@ -208,6 +254,7 @@ class SettingsDialog(QDialog):
                 "sound_on_complete": self.sound_check.isChecked(),
                 "check_updates_on_start": self.updates_check.isChecked(),
                 "shutdown_when_done": self.shutdown_check.isChecked(),
+                "accent_color": self.settings.accent_color,
             }
         )
         self.accept()

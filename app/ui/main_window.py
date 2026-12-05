@@ -38,6 +38,7 @@ from app.ui.ffmpeg_install import FfmpegInstaller
 from app.ui.history_dialog import HistoryDialog
 from app.ui.notification import NotificationManager
 from app.ui.settings_dialog import SettingsDialog
+from app.ui.styles.tokens import SPACING, RADIUS, TYPOGRAPHY
 from app.ui.theme_manager import ThemeManager
 from app.ui.tray_icon import TrayIcon
 from app.utils.ffmpeg import ffmpeg_available
@@ -116,15 +117,16 @@ class MainWindow(QMainWindow):
         central = QWidget()
         self.setCentralWidget(central)
         layout = QVBoxLayout(central)
-        layout.setContentsMargins(12, 10, 12, 10)
-        layout.setSpacing(8)
+        layout.setContentsMargins(SPACING["md"], SPACING["sm"], SPACING["md"], SPACING["sm"])
+        layout.setSpacing(SPACING["md"])
 
         # شريط الأدوات العلوي
         toolbar = QHBoxLayout()
-        toolbar.setSpacing(8)
+        toolbar.setSpacing(SPACING["sm"])
 
         self.brand_label = QLabel("LumaGrab")
         self.brand_label.setObjectName("brand")
+        self.brand_label.setStyleSheet(f"font-size: {TYPOGRAPHY['size']['xl']}px; font-weight: {TYPOGRAPHY['weight']['bold']};")
         brand_icon = QLabel()
         logo_path = resource_path("icons/app.svg")
         if logo_path.exists():
@@ -140,9 +142,10 @@ class MainWindow(QMainWindow):
                 )
         toolbar.addWidget(brand_icon)
         toolbar.addWidget(self.brand_label)
-        toolbar.addSpacing(8)
+        toolbar.addSpacing(SPACING["sm"])
 
         self.add_btn = QPushButton()
+        self.add_btn.setObjectName("accent")
         self.add_btn.clicked.connect(self._open_add_dialog)
         toolbar.addWidget(self.add_btn)
 
@@ -168,14 +171,17 @@ class MainWindow(QMainWindow):
 
         # صف إضافة سريع: حقل الرابط + زر الإضافة
         url_row = QHBoxLayout()
-        url_row.setSpacing(8)
+        url_row.setSpacing(SPACING["sm"])
         self.url_edit = QLineEdit()
+        self.url_edit.setPlaceholderText(self.translator.tr("add.url_placeholder"))
+        self.url_edit.setStyleSheet(f"font-size: {TYPOGRAPHY['size']['base']}px; padding: {SPACING['xs']}px {SPACING['sm']}px;")
         self.url_edit.returnPressed.connect(self._quick_add)
         url_row.addWidget(self.url_edit, stretch=1)
 
         self.quick_add_btn = QPushButton()
         self.quick_add_btn.setObjectName("accent")
-        self.quick_add_btn.setMinimumHeight(34)
+        self.quick_add_btn.setMinimumHeight(36)
+        self.quick_add_btn.setStyleSheet(f"font-size: {TYPOGRAPHY['size']['base']}px; font-weight: {TYPOGRAPHY['weight']['medium']}; padding: {SPACING['xs']}px {SPACING['md']}px;")
         self.quick_add_btn.clicked.connect(self._quick_add)
         url_row.addWidget(self.quick_add_btn)
         layout.addLayout(url_row)
@@ -183,10 +189,11 @@ class MainWindow(QMainWindow):
         # تنبيه غياب ffmpeg (يظهر فقط عند الحاجة)
         self.ffmpeg_banner = QWidget()
         banner_layout = QHBoxLayout(self.ffmpeg_banner)
-        banner_layout.setContentsMargins(0, 0, 0, 0)
+        banner_layout.setContentsMargins(SPACING["sm"], SPACING["xs"], SPACING["sm"], SPACING["xs"])
+        banner_layout.setSpacing(SPACING["sm"])
         self.ffmpeg_banner_label = QLabel()
         self.ffmpeg_banner_label.setWordWrap(True)
-        self.ffmpeg_banner_label.setStyleSheet("color: #D64545;")
+        self.ffmpeg_banner_label.setStyleSheet(f"color: #D64545; font-size: {TYPOGRAPHY['size']['sm']}px;")
         banner_layout.addWidget(self.ffmpeg_banner_label, 1)
         self.ffmpeg_banner_btn = QPushButton()
         self.ffmpeg_banner_btn.clicked.connect(self._install_ffmpeg)
@@ -196,7 +203,7 @@ class MainWindow(QMainWindow):
 
         # قائمة التحميلات (QListWidget لدعم QWidget كعناصر)
         self.list_widget = QListWidget()
-        self.list_widget.setSpacing(6)
+        self.list_widget.setSpacing(SPACING["sm"])
         self.list_widget.setAlternatingRowColors(False)
         self.list_widget.setSelectionMode(
             QAbstractItemView.SelectionMode.NoSelection
@@ -206,7 +213,7 @@ class MainWindow(QMainWindow):
 
         # شريط الحالة + زر السجل
         status_row = QHBoxLayout()
-        status_row.setSpacing(8)
+        status_row.setSpacing(SPACING["sm"])
         self.status_label = self._status_label("")
         status_row.addWidget(self.status_label, stretch=1)
         self.history_btn = QPushButton()
@@ -217,7 +224,10 @@ class MainWindow(QMainWindow):
     def _status_label(self, text: str):
         from PySide6.QtWidgets import QLabel
         lbl = QLabel(text)
-        lbl.setStyleSheet("color: #6B6B6B; font-size: 11px; padding: 4px;")
+        lbl.setStyleSheet(
+            f"color: #6B6B6B; font-size: {TYPOGRAPHY['size']['xs']}px; "
+            f"padding: {SPACING['xs']}px {SPACING['sm']}px;"
+        )
         return lbl
 
     def _tray_icon(self) -> TrayIcon:

@@ -27,6 +27,7 @@ from app.core.ytdlp_engine import YtDlpEngine
 from app.i18n.translator import Translator
 from app.models.download_task import DownloadTask, TaskState, VideoKind
 from app.ui.ffmpeg_install import FfmpegInstaller
+from app.ui.styles.tokens import SPACING, RADIUS, TYPOGRAPHY
 from app.utils.ffmpeg import ffmpeg_available
 from app.utils.helpers import format_seconds
 from app.utils.timeutil import utcnow
@@ -110,6 +111,8 @@ class AddDialog(QDialog):
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(SPACING["md"], SPACING["md"], SPACING["md"], SPACING["md"])
+        layout.setSpacing(SPACING["md"])
 
         # حقل الروابط
         layout.addWidget(self._label(self.translator.tr("add.url_placeholder"), bold=True))
@@ -119,7 +122,9 @@ class AddDialog(QDialog):
         layout.addWidget(self.url_edit)
 
         btn_row = QHBoxLayout()
+        btn_row.setSpacing(SPACING["sm"])
         self.analyze_btn = QPushButton(self.translator.tr("add.analyze"))
+        self.analyze_btn.setObjectName("accent")
         self.analyze_btn.clicked.connect(self._analyze)
         btn_row.addWidget(self.analyze_btn)
         btn_row.addStretch()
@@ -129,14 +134,18 @@ class AddDialog(QDialog):
         self.preview_group = QGroupBox(self.translator.tr("add.title"))
         self.preview_group.setVisible(False)
         preview_layout = QVBoxLayout(self.preview_group)
+        preview_layout.setSpacing(SPACING["sm"])
 
         self.preview_list = QVBoxLayout()
+        self.preview_list.setSpacing(SPACING["xs"])
         preview_layout.addLayout(self.preview_list)
         layout.addWidget(self.preview_group)
 
         # خيارات عامة
         opts = QGroupBox(self.translator.tr("settings.download"))
         opts_layout = QFormLayout(opts)
+        opts_layout.setVerticalSpacing(SPACING["md"])
+        opts_layout.setHorizontalSpacing(SPACING["lg"])
 
         self.quality_combo = self._combo(
             list(QUALITY_LABELS),
@@ -174,6 +183,7 @@ class AddDialog(QDialog):
 
         # مجلد الحفظ
         save_row = QHBoxLayout()
+        save_row.setSpacing(SPACING["sm"])
         save_row.addWidget(self._label(self.translator.tr("add.save_dir")))
         self.save_dir_edit = QLineEdit(self._default_save_dir)
         self.save_dir_edit.setPlaceholderText("مجلد الحفظ...")
@@ -187,8 +197,11 @@ class AddDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(self.translator.tr("add.add"))
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(self.translator.tr("common.cancel"))
+        ok_btn = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        ok_btn.setText(self.translator.tr("add.add"))
+        ok_btn.setObjectName("accent")
+        cancel_btn = buttons.button(QDialogButtonBox.StandardButton.Cancel)
+        cancel_btn.setText(self.translator.tr("common.cancel"))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -199,6 +212,7 @@ class AddDialog(QDialog):
             f = lbl.font()
             f.setBold(True)
             lbl.setFont(f)
+        lbl.setStyleSheet(f"font-size: {TYPOGRAPHY['size']['base']}px;")
         return lbl
 
     def _combo(self, items: list[str], current: str):
@@ -207,6 +221,7 @@ class AddDialog(QDialog):
         cb.addItems(items)
         if current in items:
             cb.setCurrentText(current)
+        cb.setStyleSheet(f"font-size: {TYPOGRAPHY['size']['base']}px; padding: {SPACING['xs']}px {SPACING['sm']}px;")
         return cb
 
     def _fps_combo(self, current: Optional[int]):
@@ -215,7 +230,7 @@ class AddDialog(QDialog):
         from PySide6.QtWidgets import QComboBox
         cb = QComboBox()
         cb.addItem(self.translator.tr("fps.original"), None)
-        for fps in (24, 30, 60):
+        for fps in (24, 25, 30, 48, 50, 60, 120):
             cb.addItem(self.translator.tr(f"fps.{fps}"), fps)
         for index in range(cb.count()):
             if cb.itemData(index) == current:

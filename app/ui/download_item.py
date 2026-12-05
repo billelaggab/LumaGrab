@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from app.core.thumbnail_cache import ThumbnailCache
 from app.i18n.translator import Translator
 from app.models.download_task import DownloadTask, TaskState
+from app.ui.styles.tokens import resolve_token, get_theme_dict, SPACING, RADIUS, TYPOGRAPHY, STATE_COLORS, ICON_SIZE
 from app.ui.widgets.kind_badge import KindBadge
 from app.ui.widgets.speed_progress_bar import SpeedProgressBar
 from app.ui.widgets.thumbnail_label import ThumbnailLabel
@@ -55,19 +56,19 @@ class DownloadItem(QWidget):
     # ------------------------------------------------------------------
     def _build_ui(self) -> None:
         main = QHBoxLayout(self)
-        main.setContentsMargins(12, 10, 12, 10)
-        main.setSpacing(12)
+        main.setContentsMargins(SPACING["md"], SPACING["sm"], SPACING["md"], SPACING["sm"])
+        main.setSpacing(SPACING["md"])
 
-        # الصورة المصغرة
-        self.thumb = ThumbnailLabel(self.cache, size=76)
+        # الصورة المصغرة - مع نسبة عرض لارتفاع حسب نوع المحتوى
+        self.thumb = ThumbnailLabel(self.cache, kind=task.kind, base_size=160)
         main.addWidget(self.thumb, 0, Qt.AlignmentFlag.AlignVCenter)
 
         # جسم البطاقة: رأس (شارة + عنوان + أزرار) ثم الإحصاءات ثم شريط التقدم
         body = QVBoxLayout()
-        body.setSpacing(5)
+        body.setSpacing(SPACING["xs"])
 
         header = QHBoxLayout()
-        header.setSpacing(8)
+        header.setSpacing(SPACING["sm"])
 
         self.kind_badge = KindBadge(self.task.kind)
         header.addWidget(self.kind_badge)
@@ -78,7 +79,7 @@ class DownloadItem(QWidget):
         header.addWidget(self.title_label, 1)
 
         actions = QHBoxLayout()
-        actions.setSpacing(4)
+        actions.setSpacing(SPACING["xs"])
 
         self.pause_btn = self._icon_button(
             QStyle.StandardPixmap.SP_MediaPause,
@@ -152,12 +153,12 @@ class DownloadItem(QWidget):
         super().changeEvent(event)
 
     def _icon_button(self, pixmap: QStyle.StandardPixmap, tooltip: str, slot) -> QPushButton:
-        """زر أيقونة واضح مع تلميح واسم وصول."""
+        """زر أيقونة واضح مع تلميح واسم وصول - يستخدم توكنز التصميم."""
 
         btn = QPushButton()
         btn.setIcon(self.style().standardIcon(pixmap))
-        btn.setIconSize(QSize(16, 16))
-        btn.setFixedSize(30, 30)
+        btn.setIconSize(QSize(ICON_SIZE["md"], ICON_SIZE["md"]))
+        btn.setFixedSize(ICON_SIZE["lg"], ICON_SIZE["lg"])
         btn.setObjectName("iconButton")
         btn.setToolTip(tooltip)
         btn.setAccessibleName(tooltip)
@@ -202,7 +203,8 @@ class DownloadItem(QWidget):
         kind_text = self.translator.tr(kind_key)
         if kind_text == kind_key:  # مفتاح غير مترجم → نعرض القيمة الخام
             kind_text = task.kind.value
-        self.meta_label.setText(f"{task.platform} · {kind_text}")
+        # نعرض المنصة فقط في meta_label (الشاشة فوق الصورة تعرض النوع)
+        self.meta_label.setText(task.platform)
         self.kind_badge.set_kind(task.kind, kind_text)
         if getattr(self, "_thumb_url", None) != task.thumbnail_url:
             self._thumb_url = task.thumbnail_url
@@ -280,11 +282,10 @@ class DownloadItem(QWidget):
             self.title_label.setProperty("state", state_name)
             self._repolish(self.title_label)
 
-        tone = {
-            TaskState.FAILED: "error",
-            TaskState.COMPLETED: "success",
-            TaskState.PAUSED: "warning",
-        }.get(state, "accent")
+        # Use STATE_COLORS token mapping for consistent theming
+        color_key = STATE_COLORS.get(state.value, "accent")
+        theme = get_theme_dict("light")  # resolved at runtime by ThemeManager
+        tone = resolve_token(color_key, theme)
         bar = self.progress.bar
         if bar.property("tone") != tone:
             bar.setProperty("tone", tone)

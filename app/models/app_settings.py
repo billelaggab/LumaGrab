@@ -49,6 +49,9 @@ class AppSettings:
     check_updates_on_start: bool = True
     shutdown_when_done: bool = False
 
+    # المظهر
+    accent_color: str = "#F5B700"  # اللون المميز (Hex)
+
     def clamp(self) -> "AppSettings":
         """تصحيح القيم خارج النطاق المسموح."""
 
@@ -89,6 +92,7 @@ class AppSettings:
             "sound_on_complete": self.sound_on_complete,
             "check_updates_on_start": self.check_updates_on_start,
             "shutdown_when_done": self.shutdown_when_done,
+            "accent_color": self.accent_color,
         }
 
     @classmethod
@@ -124,4 +128,5 @@ class AppSettings:
             sound_on_complete=data.get("sound_on_complete", defaults.sound_on_complete),
             check_updates_on_start=data.get("check_updates_on_start", defaults.check_updates_on_start),
             shutdown_when_done=data.get("shutdown_when_done", defaults.shutdown_when_done),
+            accent_color=data.get("accent_color", defaults.accent_color),
         )

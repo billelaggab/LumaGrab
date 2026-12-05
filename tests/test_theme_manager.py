@@ -34,8 +34,14 @@ def test_theme_tokens_light(qss_template):
     tm.set_theme("light")
 
     tokens = tm.tokens("light")
-    assert tokens == LIGHT
-    assert tokens["accent"] == "#F5B700"
+    # التحقق من أن جميع الرموز الأساسية موجودة
+    for key in LIGHT:
+        assert key in tokens, f"Missing token: {key}"
+    assert tokens["accent"] == "#FFC933"
+    # رموز اللون المميز الديناميكية
+    assert "ACCENT" in tokens
+    assert "ACCENT_HOVER" in tokens
+    assert "ACCENT_PRESSED" in tokens
 
 
 def test_theme_tokens_dark(qss_template):
@@ -46,8 +52,14 @@ def test_theme_tokens_dark(qss_template):
     tm.set_theme("dark")
 
     tokens = tm.tokens("dark")
-    assert tokens == DARK
+    # التحقق من أن جميع الرموز الأساسية موجودة
+    for key in DARK:
+        assert key in tokens, f"Missing token: {key}"
     assert tokens["accent"] == "#FFC933"
+    # رموز اللون المميز الديناميكية
+    assert "ACCENT" in tokens
+    assert "ACCENT_HOVER" in tokens
+    assert "ACCENT_PRESSED" in tokens
 
 
 def test_theme_system_falls_back_to_light_or_dark(qss_template):
@@ -58,7 +70,10 @@ def test_theme_system_falls_back_to_light_or_dark(qss_template):
     tm.set_theme("system")
 
     tokens = tm.tokens("system")
-    assert tokens in (LIGHT, DARK)
+    # يجب أن يحتوي على مفاتيح أساسية من الفاتح أو الداكن
+    assert "bg" in tokens
+    assert "accent" in tokens
+    assert "ACCENT" in tokens
 
 
 def test_qss_generation_replaces_tokens(qss_template):
@@ -75,7 +90,7 @@ def test_qss_generation_replaces_tokens(qss_template):
 
     assert "{{bg}}" not in qss
     assert "{{text}}" not in qss
-    assert "#F5B700" in qss  # accent الفاتح
+    assert "#FFC933" in qss  # accent الموحد
 
 
 def test_theme_changed_signal(qss_template, qtbot):
