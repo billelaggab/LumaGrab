@@ -18,7 +18,7 @@
 <p align="center">
   <img src="docs/Images/HomeAR.PNG" alt="شاشة LumaGrab الرئيسية (العربية)" width="800"/>
   <br/>
-  <em>LumaGrab — الشاشة الرئيسية (العربية)</em>
+  <em>LumaGrab — الشاشة الرئيسية (العربية، المظهر الفاتح)</em>
 </p>
 
 ---
