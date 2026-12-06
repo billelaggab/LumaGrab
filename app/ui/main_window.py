@@ -9,6 +9,7 @@ from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QIcon, QPixm
 from PySide6.QtWidgets import (
     QApplication,
     QAbstractItemView,
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -31,9 +32,9 @@ from app.core.settings_manager import SettingsManager
 from app.core.thumbnail_cache import ThumbnailCache
 from app.core.ytdlp_engine import YtDlpEngine
 from app.i18n.translator import Translator
-from app.models.download_task import DownloadTask, TaskState
+from app.models.download_task import DownloadTask, TaskState, VideoKind
 from app.models.app_settings import AppSettings
-from app.ui.add_dialog import AddDialog, AnalyzeThread
+from app.ui.add_dialog import AddDialog, AnalyzeThread, QUALITY_LABELS
 from app.ui.download_item import DownloadItem
 from app.ui.ffmpeg_install import FfmpegInstaller
 from app.ui.history_dialog import HistoryDialog
@@ -186,13 +187,29 @@ class MainWindow(QMainWindow):
         )
         body_layout.setSpacing(SPACING["md"])
 
-        # صف إضافة سريع: حقل الرابط + زر الإضافة
+        # صف إضافة سريع: حقل الرابط + الجودة + الفريمات + زر الإضافة
         url_row = QHBoxLayout()
         url_row.setSpacing(SPACING["sm"])
         self.url_edit = QLineEdit()
         self.url_edit.setPlaceholderText(self.translator.tr("add.url_placeholder"))
         self.url_edit.returnPressed.connect(self._quick_add)
         url_row.addWidget(self.url_edit, stretch=1)
+
+        # خيار الجودة (نفس قيم نافذة الإعدادات — افتراضي منها)
+        self.quality_combo = QComboBox()
+        self.quality_combo.addItems(list(QUALITY_LABELS))
+        self.quality_combo.setMaximumWidth(112)
+        self.quality_combo.setToolTip(self.translator.tr("add.quality"))
+        url_row.addWidget(self.quality_combo)
+
+        # خيار معدل الإطارات (الأصلي أو قيمة ثابتة)
+        self.fps_combo = QComboBox()
+        self._rebuild_fps_combo()
+        self.fps_combo.setMaximumWidth(112)
+        self.fps_combo.setToolTip(self.translator.tr("add.fps"))
+        url_row.addWidget(self.fps_combo)
+
+        self._sync_quick_options()
 
         self.quick_add_btn = QPushButton()
         self.quick_add_btn.setObjectName("accent")
@@ -322,6 +339,8 @@ class MainWindow(QMainWindow):
         self.quick_add_btn.setText(tr("queue.add"))
         self.quick_add_btn.setToolTip(tr("queue.add"))
         self.url_edit.setPlaceholderText(tr("add.url_placeholder"))
+        # نصوص معدل الإطارات تختلف بين اللغات
+        self._rebuild_fps_combo()
         self.empty_title.setText(tr("queue.empty_title"))
         self.empty_hint.setText(tr("queue.empty_hint"))
         self.ffmpeg_banner_label.setText(tr("warn.ffmpeg_missing"))
@@ -336,6 +355,32 @@ class MainWindow(QMainWindow):
         if tray is not None:
             tray.retranslate()
         self._update_status()
+
+    def _rebuild_fps_combo(self) -> None:
+        """يبني عناصر قائمة الفريمات مترجمة مع الحفاظ على القيمة المختارة."""
+
+        current = self.fps_combo.currentData() if hasattr(self, "fps_combo") else None
+        self.fps_combo.blockSignals(True)
+        self.fps_combo.clear()
+        self.fps_combo.addItem(self.translator.tr("fps.original"), None)
+        for fps in (24, 25, 30, 48, 50, 60, 120):
+            self.fps_combo.addItem(self.translator.tr(f"fps.{fps}"), fps)
+        index = self.fps_combo.findData(current)
+        if index >= 0:
+            self.fps_combo.setCurrentIndex(index)
+        self.fps_combo.blockSignals(False)
+
+    def _sync_quick_options(self) -> None:
+        """يُطابق خيارات الشريط السريع مع الافتراضيات المحفوظة في الإعدادات."""
+
+        target = normalize_quality(self.settings.default_quality)
+        for i in range(self.quality_combo.count()):
+            if normalize_quality(self.quality_combo.itemText(i)) == target:
+                self.quality_combo.setCurrentIndex(i)
+                break
+        index = self.fps_combo.findData(self.settings.default_fps)
+        if index >= 0:
+            self.fps_combo.setCurrentIndex(index)
 
     # ------------------------------------------------------------------
     # الإجراءات
@@ -403,13 +448,47 @@ class MainWindow(QMainWindow):
         self._start_analysis([url])
 
     def _start_analysis(self, urls: list[str]) -> None:
-        """يحلّل الروابط في الخلفية ثم يضيف المهام (بدون تجميد الواجهة)."""
+        """يضبط بطاقة فورية لكل رابط ثم يحلّلها في الخلفية ويحدّثها.
+
+        السبب في التأخير السابق: كانت المهمة تُضاف للطابور فقط بعد
+        انتهاء تحليل الرابط (نداء شبكة بطيء) فلا يرى المستخدم أي بطاقة.
+        """
 
         urls = [u.strip() for u in urls if u and u.strip()]
         if not urls:
             return
+
+        quality = normalize_quality(self.quality_combo.currentText())
+        fps = self.fps_combo.currentData()
+
+        # 1) ظهور فوري: بطاقة لكل رابط بحالة "جارٍ التحليل" (بلا انتظار الشبكة)
+        task_ids: list[str] = []
+        for url in urls:
+            task_ids.append(
+                self.queue_manager.add_task(
+                    DownloadTask(
+                        id="",
+                        url=url,
+                        title=url,
+                        platform="",
+                        kind=VideoKind.VIDEO,
+                        quality=quality,
+                        fps=fps,
+                        container=self.settings.default_container,
+                        subtitles=list(self.settings.subtitle_langs)
+                        if self.settings.download_subtitles
+                        else [],
+                        save_dir=self.settings.save_dir,
+                        state=TaskState.ANALYZING,
+                    )
+                )
+            )
+
+        # 2) التحليل في الخلفية ثم تحديث البطاقات نفسها وجدولتها للتحميل
         thread = AnalyzeThread(urls, self)
-        thread.finished_signal.connect(self._on_analysis_done)
+        thread.finished_signal.connect(
+            lambda results, ids=task_ids: self._on_analysis_done(results, ids)
+        )
         thread.finished.connect(lambda t=thread: self._cleanup_analysis_thread(t))
         self._analyze_threads.append(thread)
         _LIVE_ANALYZE_THREADS.add(thread)
@@ -421,18 +500,51 @@ class MainWindow(QMainWindow):
         _LIVE_ANALYZE_THREADS.discard(thread)
         thread.deleteLater()
 
-    def _on_analysis_done(self, results: list[AnalysisResult]) -> None:
+    def _on_analysis_done(
+        self,
+        results: list[AnalysisResult],
+        task_ids: list[str] | None = None,
+    ) -> None:
         if self._shut_down:
             return
-        tasks: list[DownloadTask] = []
-        for result in results:
+        for index, result in enumerate(results):
+            task_id = (
+                task_ids[index]
+                if task_ids is not None and index < len(task_ids)
+                else None
+            )
+
+            # وجود بطاقات فورية يعني مسار "الظهور الفوري": نحدّث البطاقة
+            # نفسها أو نُفشلها؛ إن اختفت (حذفها المستخدم) لا نعيد إضافتها
+            if task_ids is not None:
+                if task_id is None or self.queue_manager.get_task(task_id) is None:
+                    if result.error and not result.title:
+                        self.status_label.setText(result.error)
+                    continue
+                if not result.url:
+                    self.queue_manager.remove_task(task_id)
+                    continue
+                if result.error and not result.title:
+                    self.status_label.setText(result.error)
+                    self.queue_manager.fail_analysis(task_id, result.error)
+                    continue
+                self.queue_manager.complete_analysis(
+                    task_id,
+                    url=result.url,
+                    title=result.title or result.url,
+                    platform=result.platform,
+                    kind=result.kind,
+                    thumbnail_url=result.thumbnail_url,
+                )
+                continue
+
+            # مسار احتياطي (بدون بطاقة فورية): إضافة مهمة جديدة بعد التحليل
             if not result.url:
                 continue
-            # تجاهل الروابط التي فشل تحليلها كلياً (لا عنوان ولا ميتاداتا)
             if result.error and not result.title:
                 self.status_label.setText(result.error)
                 continue
-            tasks.append(
+            self.queue_manager.add_task(
                 DownloadTask(
                     id="",
                     url=result.url,
@@ -440,8 +552,8 @@ class MainWindow(QMainWindow):
                     platform=result.platform,
                     kind=result.kind,
                     thumbnail_url=result.thumbnail_url,
-                    quality=normalize_quality(self.settings.default_quality),
-                    fps=self.settings.default_fps,
+                    quality=normalize_quality(self.quality_combo.currentText()),
+                    fps=self.fps_combo.currentData(),
                     container=self.settings.default_container,
                     subtitles=list(self.settings.subtitle_langs)
                     if self.settings.download_subtitles
@@ -450,12 +562,12 @@ class MainWindow(QMainWindow):
                     state=TaskState.QUEUED,
                 )
             )
-        if tasks:
-            self.queue_manager.add_tasks(tasks)
 
     def _open_settings(self) -> None:
         dlg = SettingsDialog(self.settings_manager, self.translator, self)
-        dlg.exec()
+        if dlg.exec():
+            # الافتراضيات الجديدة تنعكس فورًا على خيارات الشريط السريع
+            self._sync_quick_options()
 
     def _clear_completed(self) -> None:
         self.queue_manager.clear_completed()

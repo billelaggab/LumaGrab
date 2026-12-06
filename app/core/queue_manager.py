@@ -207,6 +207,27 @@ class QueueManager(QObject):
             ids.append(self.add_task(task))
         return ids
 
+    def complete_analysis(self, task_id: str, **fields) -> bool:
+        """يُنهي تحليلًا خارجيًا ناجحًا: يحدّث بيانات المهمة ثم يعيدها إلى
+        الطابور ليبدأ التحميل. يُرجع False إن لم تكن المهمة قيد التحليل
+        (حُذفت أو أُلغيت أثناء التحليل)."""
+
+        task = self._get_task(task_id)
+        if task is None or task.state != TaskState.ANALYZING:
+            return False
+        self._transition(task_id, TaskState.QUEUED, **fields)
+        self._schedule()
+        return True
+
+    def fail_analysis(self, task_id: str, error: str) -> bool:
+        """يُنهي تحليلًا خارجيًا فاشلًا بحالة FAILED (تظهر بطاقة حمراء)."""
+
+        task = self._get_task(task_id)
+        if task is None or task.state != TaskState.ANALYZING:
+            return False
+        self._transition(task_id, TaskState.FAILED, error=error)
+        return True
+
     # ------------------------------------------------------------------
     # التحكم في المهام
     # ------------------------------------------------------------------
@@ -526,14 +547,17 @@ class QueueManager(QObject):
         task = self._get_task(task_id)
         if task is None:
             return False
-        if TaskState.QUEUED not in self._ALLOWED_TRANSITIONS.get(task.state, set()):
-            # فشل في ANALYZING قبل أول تقدم: نمرّ عبر FAILED ثم QUEUED.
-            if task.state != TaskState.ANALYZING:
-                return False
+        # فشل أثناء التحليل: نمرّ عبر FAILED أولاً ليظهر الخطأ للمستخدم
+        # (حتى مع سماح آلة الحالات بالانتقال المباشر إلى QUEUED)
+        if task.state == TaskState.ANALYZING:
             try:
                 self._transition(task_id, TaskState.FAILED, error=error_message)
+                self._transition(task_id, TaskState.QUEUED, error=error_message)
             except ValueError:
                 return False
+            return True
+        if TaskState.QUEUED not in self._ALLOWED_TRANSITIONS.get(task.state, set()):
+            return False
         try:
             self._transition(task_id, TaskState.QUEUED, error=error_message)
         except ValueError:
@@ -554,6 +578,7 @@ class QueueManager(QObject):
     _ALLOWED_TRANSITIONS = {
         TaskState.QUEUED: {TaskState.ANALYZING, TaskState.CANCELED},
         TaskState.ANALYZING: {
+            TaskState.QUEUED,  # انتهى تحليل خارجي ناجح → جاهزة للتحميل
             TaskState.DOWNLOADING,
             TaskState.FAILED,
             TaskState.CANCELED,

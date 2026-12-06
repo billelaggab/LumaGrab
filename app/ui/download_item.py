@@ -215,6 +215,10 @@ class DownloadItem(QWidget):
         # نعرض المنصة فقط في meta_label (الشاشة فوق الصورة تعرض النوع)
         self.meta_label.setText(task.platform)
         self.kind_badge.set_kind(task.kind, kind_text)
+        # أثناء التحليل لا معنى لنوع المحتوى بعد → نُخفي الشارة
+        self.kind_badge.setVisible(task.state != TaskState.ANALYZING)
+        # قد يتغيّر النوع بعد التحليل (مثال: فيديو ← صوت) فنُحدّث نسبة الصورة
+        self.thumb.set_kind(task.kind)
         if getattr(self, "_thumb_url", None) != task.thumbnail_url:
             self._thumb_url = task.thumbnail_url
             self.thumb.set_url(task.thumbnail_url)
@@ -237,6 +241,10 @@ class DownloadItem(QWidget):
             self._show_actions(self.pause_btn, self.cancel_btn)
         elif state == TaskState.PROCESSING:
             self.progress.set_indeterminate(self.translator.tr("state.processing"))
+            self._show_actions(self.cancel_btn)
+        elif state == TaskState.ANALYZING:
+            # بطاقة فورية: تحليل الرابط في الخلفية قبل بدء التحميل
+            self.progress.set_indeterminate(self.translator.tr("state.analyzing"))
             self._show_actions(self.cancel_btn)
         elif state == TaskState.PAUSED:
             self.progress.set_info(
