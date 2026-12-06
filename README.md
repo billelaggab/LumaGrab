@@ -12,7 +12,13 @@
   <img src="https://img.shields.io/badge/yt--dlp-latest-orange?style=for-the-badge" alt="yt-dlp"/>
   <img src="https://img.shields.io/badge/ffmpeg-supported-red?style=for-the-badge&logo=ffmpeg" alt="ffmpeg"/>
   <img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="License"/>
-  <img src="https://img.shields.io/badge/Tests-75%20passing-brightgreen?style=for-the-badge" alt="Tests"/>
+  <img src="https://img.shields.io/badge/Tests-101%20passing-brightgreen?style=for-the-badge" alt="Tests"/>
+</p>
+
+<p align="center">
+  <img src="docs/Images/Home_EN.PNG" alt="LumaGrab Home Screen (English)" width="800"/>
+  <br/>
+  <em>LumaGrab — Home Screen (English, Light Theme)</em>
 </p>
 
 ---
@@ -114,7 +120,7 @@ A simple and reliable desktop application for downloading video and audio conten
 
 ### Windows (prebuilt)
 
-Download `LumaGrab-0.1.0-win64.zip` from [Releases](https://github.com/billelaggab/lumagrab/releases), extract it anywhere, and run `LumaGrab.exe`. Python and FFmpeg are **not** required on the target machine; FFmpeg is prepared automatically on first launch.
+Download `LumaGrab-0.1.1-win64.zip` from [Releases](https://github.com/billelaggab/lumagrab/releases), extract it anywhere, and run `LumaGrab.exe`. Python and FFmpeg are **not** required on the target machine; FFmpeg is prepared automatically on first launch.
 
 ### From Source (Development)
 
@@ -147,7 +153,7 @@ Create an empty file named `portable.flag` in the project root to save data in `
 
 ## 🧪 Testing
 
-The project includes **93 unit tests** covering all layers:
+The project includes **101 unit tests** covering all layers:
 
 ```bash
 # Run all tests
@@ -180,7 +186,7 @@ LumaGrab/
 │   └── 📁 utils/                 # Helper utilities
 │
 ├── 📁 assets/                    # Icons, fonts, sounds, ffmpeg
-├── 📁 tests/                     # 75 unit tests
+├── 📁 tests/                     # 101 unit tests
 ├── 📁 docs/                      # Architectural documentation (14 files)
 ├── 📁 build/                     # Packaging output
 └── 📁 files/                     # yt-dlp + ffmpeg binaries

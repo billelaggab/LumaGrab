@@ -12,7 +12,13 @@
   <img src="https://img.shields.io/badge/yt--dlp-latest-orange?style=for-the-badge" alt="yt-dlp"/>
   <img src="https://img.shields.io/badge/ffmpeg-supported-red?style=for-the-badge&logo=ffmpeg" alt="ffmpeg"/>
   <img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="License"/>
-  <img src="https://img.shields.io/badge/Tests-75%20passing-brightgreen?style=for-the-badge" alt="Tests"/>
+  <img src="https://img.shields.io/badge/Tests-101%20passing-brightgreen?style=for-the-badge" alt="Tests"/>
+</p>
+
+<p align="center">
+  <img src="docs/Images/HomeAR.PNG" alt="شاشة LumaGrab الرئيسية (العربية)" width="800"/>
+  <br/>
+  <em>LumaGrab — الشاشة الرئيسية (العربية، المظهر الداكن)</em>
 </p>
 
 ---
@@ -114,7 +120,7 @@
 
 ### Windows (نسخة جاهزة)
 
-نزّل `LumaGrab-0.1.0-win64.zip` من صفحة [الإصدارات](https://github.com/billelaggab/lumagrab/releases)، فكّ الضغط في أي مجلد، ثم شغّل `LumaGrab.exe`. لا تحتاج Python ولا تثبيت FFmpeg على الجهاز؛ يُجهَّز FFmpeg تلقائياً عند أول تشغيل.
+نزّل `LumaGrab-0.1.1-win64.zip` من صفحة [الإصدارات](https://github.com/billelaggab/lumagrab/releases)، فكّ الضغط في أي مجلد، ثم شغّل `LumaGrab.exe`. لا تحتاج Python ولا تثبيت FFmpeg على الجهاز؛ يُجهَّز FFmpeg تلقائياً عند أول تشغيل.
 
 ### من المصدر (للتطوير)
 
@@ -147,7 +153,7 @@ python main.py
 
 ## 🧪 الاختبار
 
-يحتوي المشروع على **93 اختبار وحدة** تغطي جميع الطبقات:
+يحتوي المشروع على **101 اختبار وحدة** تغطي جميع الطبقات:
 
 ```bash
 # شغل جميع الاختبارات
@@ -180,7 +186,7 @@ LumaGrab/
 │   └── 📁 utils/                 # دوال مساعدة
 │
 ├── 📁 assets/                    # أيقونات، خطوط، أصوات، ffmpeg
-├── 📁 tests/                     # 93 اختبار وحدة
+├── 📁 tests/                     # 101 اختبار وحدة
 ├── 📁 docs/                      # التوثيق المعماري (14 ملف)
 ├── 📁 build/                     # مخرجات التحزيم
 └── 📁 files/                     # yt-dlp + ffmpeg
