@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 APP_NAME = "LumaGrab"
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.1.1"
 APP_TAGLINE = "Grab the Light. Keep the Moment."
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
