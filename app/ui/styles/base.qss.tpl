@@ -1,6 +1,8 @@
 /* ============================================================
    LumaGrab — Base QSS Template
-   Token-driven, light/dark aware, 4px grid spacing
+   "Quiet instrument": cool blue-grey surfaces, one gold signal.
+   Box model note: min-height covers content only; total height
+   = content + padding + border. Controls target 26px TOTAL.
    ============================================================ */
 
 /* ──────────────────────────────────────────────
@@ -18,21 +20,35 @@ QWidget {
 }
 
 /* ──────────────────────────────────────────────
-   Buttons
+   App chrome: header / footer bars
+   ────────────────────────────────────────────── */
+QFrame#headerBar {
+    background: {{surface}};
+    border: none;
+    border-bottom: 1px solid {{border_subtle}};
+}
+
+QFrame#footerBar {
+    background: {{surface}};
+    border: none;
+    border-top: 1px solid {{border_subtle}};
+}
+
+/* ──────────────────────────────────────────────
+   Buttons — three levels: accent / default / quiet
    ────────────────────────────────────────────── */
 
-/* Primary / Accent button */
+/* Primary (accent gold) — border none → 26px content = 26px total */
 QPushButton#accent,
 QPushButton[accent="true"] {
     background: {{accent}};
     color: {{accent_text}};
     border: none;
     border-radius: {{radius_md}}px;
-    padding: {{spacing_sm}}px {{spacing_lg}}px;
+    padding: 0px {{spacing_lg}}px;
     font-size: {{typo_base}}px;
-    font-weight: {{typo_weight_medium}};
-    min-height: {{btn_height}}px;
-    height: {{btn_height}}px;
+    font-weight: {{typo_weight_semibold}};
+    min-height: 26px;
 }
 
 QPushButton#accent:hover,
@@ -44,14 +60,6 @@ QPushButton[accent="true"]:hover {
 QPushButton#accent:pressed,
 QPushButton[accent="true"]:pressed {
     background: {{accent_pressed}};
-    padding-top: {{spacing_sm_plus}}px;
-    padding-bottom: {{spacing_sm_minus}}px;
-}
-
-QPushButton#accent:focus,
-QPushButton[accent="true"]:focus {
-    border-color: {{border_focus}};
-    color: {{accent}};
 }
 
 QPushButton#accent:disabled,
@@ -60,17 +68,16 @@ QPushButton[accent="true"]:disabled {
     color: {{text_muted}};
 }
 
-/* Secondary button (default) */
+/* Default — 24px content + 1px border ×2 = 26px total */
 QPushButton {
     background: {{surface}};
     color: {{text}};
     border: 1px solid {{border}};
     border-radius: {{radius_md}}px;
-    padding: {{spacing_sm}}px {{spacing_md}}px;
+    padding: 0px {{spacing_md}}px;
     font-size: {{typo_base}}px;
-    font-weight: {{typo_weight_normal}};
-    min-height: {{btn_height}}px;
-    height: {{btn_height}}px;
+    font-weight: {{typo_weight_medium}};
+    min-height: 24px;
 }
 
 QPushButton:hover {
@@ -83,29 +90,46 @@ QPushButton:pressed {
     background: {{surface_hover}};
     border-color: {{accent_pressed}};
     color: {{accent_pressed}};
-    padding-top: {{spacing_sm_plus}}px;
-    padding-bottom: {{spacing_sm_minus}}px;
 }
 
 QPushButton:focus {
     border-color: {{border_focus}};
-    color: {{accent}};
 }
 
 QPushButton:disabled {
-    background: {{surface}};
+    background: {{bg}};
     color: {{text_muted}};
     border-color: {{border_subtle}};
 }
 
-/* Icon button (toolbar actions) */
+/* Quiet — text-only action (footer/header secondary) */
+QPushButton#quiet {
+    background: transparent;
+    border: none;
+    color: {{text_subtle}};
+    border-radius: {{radius_md}}px;
+    padding: 0px {{spacing_sm}}px;
+    font-weight: {{typo_weight_medium}};
+    min-height: 26px;
+}
+
+QPushButton#quiet:hover {
+    background: {{surface_hover}};
+    color: {{accent}};
+}
+
+QPushButton#quiet:pressed {
+    color: {{accent_pressed}};
+}
+
+/* Icon button (card actions, toolbar) — 16px content + 4px padding ×2 + 1px border ×2 = 26px */
 QPushButton#iconButton {
     background: transparent;
     border: 1px solid transparent;
     border-radius: {{radius_md}}px;
     padding: {{spacing_xs}}px;
-    min-width: {{icon_btn_size}}px;
-    min-height: {{icon_btn_size}}px;
+    min-width: 16px;
+    min-height: 16px;
 }
 
 QPushButton#iconButton:hover {
@@ -114,12 +138,7 @@ QPushButton#iconButton:hover {
 }
 
 QPushButton#iconButton:pressed {
-    background: {{surface_hover}};
-}
-
-QPushButton#iconButton:focus {
-    border-color: {{border_focus}};
-    color: {{accent}};
+    background: {{border_subtle}};
 }
 
 QPushButton#iconButton:disabled {
@@ -128,18 +147,18 @@ QPushButton#iconButton:disabled {
 
 /* ──────────────────────────────────────────────
    Inputs: LineEdit, ComboBox, SpinBox, TextEdit
+   24px content + 1px border ×2 = 26px total
    ────────────────────────────────────────────── */
 QLineEdit, QTextEdit, QComboBox, QSpinBox, QDoubleSpinBox {
     background: {{surface}};
     color: {{text}};
     border: 1px solid {{border}};
     border-radius: {{radius_md}}px;
-    padding: {{spacing_sm}}px {{spacing_md}}px;
+    padding: 0px {{spacing_sm}}px;
     font-size: {{typo_base}}px;
     selection-background-color: {{accent}};
     selection-color: {{accent_text}};
-    min-height: {{input_height}}px;
-    height: {{input_height}}px;
+    min-height: 24px;
 }
 
 QLineEdit:hover, QTextEdit:hover, QComboBox:hover, QSpinBox:hover, QDoubleSpinBox:hover {
@@ -149,17 +168,20 @@ QLineEdit:hover, QTextEdit:hover, QComboBox:hover, QSpinBox:hover, QDoubleSpinBo
 QLineEdit:focus, QTextEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {
     border-color: {{border_focus}};
     outline: none;
-    padding-left: {{input_focus_pad}}px;
-    padding-right: {{input_focus_pad}}px;
 }
 
 QLineEdit:disabled, QTextEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled {
-    background: {{surface_hover}};
+    background: {{bg}};
     color: {{text_muted}};
     border-color: {{border_subtle}};
 }
 
-/* ComboBox drop-down */
+/* Multiline editors need inner padding */
+QTextEdit, QPlainTextEdit {
+    padding: 6px 8px;
+}
+
+/* ComboBox drop-down — سهم حقيقي مولَّد عند التشغيل (image token) */
 QComboBox::drop-down {
     border: none;
     width: {{combo_btn_w}}px;
@@ -167,11 +189,7 @@ QComboBox::drop-down {
 }
 
 QComboBox::down-arrow {
-    image: none;
-    border-left: 5px solid transparent;
-    border-right: 5px solid transparent;
-    border-top: 6px solid {{text}};
-    margin-right: {{spacing_sm}}px;
+    image: {{combo_arrow}};
 }
 
 QComboBox QAbstractItemView {
@@ -182,6 +200,20 @@ QComboBox QAbstractItemView {
     selection-background-color: {{accent}};
     selection-color: {{accent_text}};
     outline: none;
+}
+
+/* ──────────────────────────────────────────────
+   Empty state (queue placeholder)
+   ────────────────────────────────────────────── */
+QLabel#emptyState {
+    color: {{text_muted}};
+    font-size: {{typo_base}}px;
+}
+
+QLabel#emptyStateTitle {
+    color: {{text_subtle}};
+    font-size: {{typo_lg}}px;
+    font-weight: {{typo_weight_semibold}};
 }
 
 /* ──────────────────────────────────────────────
@@ -211,27 +243,26 @@ QListView::item:selected {
    ────────────────────────────────────────────── */
 QWidget#downloadItem {
     background: {{surface}};
-    border: 1px solid {{border}};
+    border: 1px solid {{border_subtle}};
     border-radius: {{radius_lg}}px;
     min-height: 80px;
 }
 
 QWidget#downloadItem:hover {
-    border-color: {{border_focus}};
+    border-color: {{border}};
 }
 
 /* Title label states */
 QLabel#itemTitle {
     color: {{text}};
-    font-size: {{typo_lg}}px;
+    font-size: {{typo_base}}px;
     font-weight: {{typo_weight_semibold}};
-    line-height: {{typo_lh_tight}};
 }
 
 QLabel#itemTitle[state="downloading"],
 QLabel#itemTitle[state="analyzing"],
 QLabel#itemTitle[state="processing"] {
-    color: {{accent}};
+    color: {{text}};
 }
 
 QLabel#itemTitle[state="completed"] {
@@ -248,7 +279,7 @@ QLabel#itemTitle[state="paused"] {
 
 QLabel#itemTitle[state="queued"],
 QLabel#itemTitle[state="canceled"] {
-    color: {{text_muted}};
+    color: {{text_subtle}};
 }
 
 /* Meta / Stats labels */
@@ -259,23 +290,49 @@ QLabel#itemStats {
     font-weight: {{typo_weight_normal}};
 }
 
+/* Thumbnail placeholder surface (inside cards) */
+QLabel#thumb {
+    background: {{bg}};
+    border-radius: {{radius_md}}px;
+}
+
+/* Kind badge (Video / Reel / Audio pill) */
+QLabel#kindBadge {
+    background: {{surface_hover}};
+    border: 1px solid {{border_subtle}};
+    border-radius: {{radius_full}}px;
+    color: {{text_subtle}};
+    font-size: {{typo_xs}}px;
+    font-weight: {{typo_weight_semibold}};
+    padding: 0px {{spacing_sm}}px;
+}
+
 /* Brand label */
 QLabel#brand {
-    font-size: {{typo_xl}}px;
+    font-size: {{typo_lg}}px;
     font-weight: {{typo_weight_bold}};
     color: {{text}};
+    letter-spacing: 0.3px;
+}
+
+/* Status text in footer — no box */
+QLabel#statusLabel {
+    color: {{text_muted}};
+    font-size: {{typo_sm}}px;
+    background: transparent;
+    border: none;
 }
 
 /* ──────────────────────────────────────────────
    Progress Bars
    ────────────────────────────────────────────── */
 QProgressBar {
-    background: {{surface_hover}};
-    border: 1px solid {{border}};
-    border-radius: {{radius_md}}px;
+    background: {{border_subtle}};
+    border: none;
+    border-radius: {{radius_sm}}px;
     text-align: center;
     color: {{text}};
-    font-size: {{typo_sm}}px;
+    font-size: {{typo_xs}}px;
     font-weight: {{typo_weight_medium}};
     min-height: {{progress_h}}px;
     padding: 0;
@@ -284,21 +341,20 @@ QProgressBar {
 QProgressBar::chunk {
     background: {{accent}};
     border-radius: {{radius_sm}}px;
-    margin: 1px;
 }
 
 /* Inline progress bar (inside download item) */
 QProgressBar#itemProgress {
     border: none;
     background: {{border_subtle}};
-    border-radius: {{radius_sm}}px;
+    border-radius: {{item_progress_h}}px;
     min-height: {{item_progress_h}}px;
     text-align: right;
     padding: 0;
 }
 
 QProgressBar#itemProgress::chunk {
-    border-radius: {{radius_sm}}px;
+    border-radius: {{item_progress_h}}px;
     margin: 0;
 }
 
@@ -314,7 +370,11 @@ QProgressBar#itemProgress[tone="warning"]::chunk {
     background: {{warning}};
 }
 
-QProgressBar#itemProgress[tone="downloading"]::chunk {
+QProgressBar#itemProgress[tone="muted"]::chunk {
+    background: {{text_muted}};
+}
+
+QProgressBar#itemProgress[tone="accent"]::chunk {
     background: {{accent}};
 }
 
@@ -322,13 +382,13 @@ QProgressBar#itemProgress[tone="downloading"]::chunk {
    Headers / Tables (if used)
    ────────────────────────────────────────────── */
 QHeaderView::section {
-    background: {{surface}};
+    background: {{bg}};
     border: none;
     border-bottom: 1px solid {{border}};
     color: {{text_muted}};
     padding: {{spacing_sm}}px {{spacing_md}}px;
-    font-size: {{typo_base}}px;
-    font-weight: {{typo_weight_medium}};
+    font-size: {{typo_sm}}px;
+    font-weight: {{typo_weight_semibold}};
 }
 
 /* ──────────────────────────────────────────────
@@ -356,13 +416,14 @@ QLabel#caption {
    GroupBox (Settings sections)
    ────────────────────────────────────────────── */
 QGroupBox {
-    border: 1px solid {{border}};
-    border-radius: {{radius_md}}px;
-    margin-top: {{spacing_lg}}px;
-    padding-top: {{spacing_lg}}px;
+    border: 1px solid {{border_subtle}};
+    border-radius: {{radius_lg}}px;
+    margin-top: {{spacing_xl}}px;
+    padding: {{spacing_lg}}px {{spacing_md}}px {{spacing_md}}px {{spacing_md}}px;
     color: {{text}};
     font-weight: {{typo_weight_semibold}};
     font-size: {{typo_base}}px;
+    background: {{surface}};
 }
 
 QGroupBox::title {
@@ -378,7 +439,7 @@ QGroupBox::title {
    ────────────────────────────────────────────── */
 QScrollBar:vertical {
     width: {{scrollbar_w}}px;
-    background: {{surface}};
+    background: transparent;
     margin: 0;
     border: none;
 }
@@ -406,7 +467,7 @@ QScrollBar::sub-page:vertical {
 
 QScrollBar:horizontal {
     height: {{scrollbar_w}}px;
-    background: {{surface}};
+    background: transparent;
     margin: 0;
     border: none;
 }
@@ -436,11 +497,11 @@ QScrollBar::sub-page:horizontal {
    Tooltips
    ────────────────────────────────────────────── */
 QToolTip {
-    background: {{surface}};
-    color: {{text}};
-    border: 1px solid {{border}};
-    border-radius: {{radius_md}}px;
-    padding: {{spacing_sm}}px {{spacing_md}}px;
+    background: {{text}};
+    color: {{bg}};
+    border: none;
+    border-radius: {{radius_sm}}px;
+    padding: {{spacing_xs}}px {{spacing_sm}}px;
     font-size: {{typo_sm}}px;
 }
 
@@ -448,22 +509,25 @@ QToolTip {
    Separators
    ────────────────────────────────────────────── */
 QFrame#separator {
-    background: {{border}};
+    background: {{border_subtle}};
     height: 1px;
-    margin: {{spacing_md}}px 0;
+    max-height: 1px;
+    margin: 0;
 }
 
 /* ──────────────────────────────────────────────
    CheckBox / RadioButton
+   24px indicator + 1px border ×2 = 26px total
    ────────────────────────────────────────────── */
 QCheckBox, QRadioButton {
     spacing: {{spacing_sm}}px;
     color: {{text}};
+    min-height: 26px;
 }
 
 QCheckBox::indicator, QRadioButton::indicator {
-    width: {{icon_md}}px;
-    height: {{icon_md}}px;
+    width: 24px;
+    height: 24px;
     border: 1px solid {{border}};
     background: {{surface}};
 }
@@ -473,25 +537,21 @@ QCheckBox::indicator {
 }
 
 QRadioButton::indicator {
-    border-radius: {{radius_md}}px;
+    border-radius: 12px;
 }
 
 QCheckBox::indicator:hover, QRadioButton::indicator:hover {
     border-color: {{accent}};
 }
 
-QCheckBox::indicator:checked {
+QCheckBox::indicator:checked, QRadioButton::indicator:checked {
     background: {{accent}};
     border-color: {{accent}};
 }
 
-QRadioButton::indicator:checked {
-    background: {{accent}};
-    border-color: {{accent}};
-}
-
-QCheckBox::indicator:checked::after {
-    /* checkmark via unicode or image — skip, handled by style */
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {
+    background: {{bg}};
+    border-color: {{border_subtle}};
 }
 
 QCheckBox:disabled, QRadioButton:disabled {
@@ -499,42 +559,39 @@ QCheckBox:disabled, QRadioButton:disabled {
 }
 
 /* ──────────────────────────────────────────────
-   TabWidget
+   TabWidget — segmented control style
    ────────────────────────────────────────────── */
 QTabWidget::pane {
-    border: 1px solid {{border}};
-    border-radius: 0 0 {{radius_md}}px {{radius_md}}px;
-    top: {{spacing_sm}}px;
+    border: 1px solid {{border_subtle}};
+    border-radius: {{radius_lg}}px;
+    margin-top: 6px;
     background: {{surface}};
 }
 
+QTabBar {
+    background: transparent;
+}
+
 QTabBar::tab {
-    background: {{surface}};
+    background: transparent;
     color: {{text_muted}};
-    border: 1px solid {{border}};
-    border-bottom: none;
-    border-radius: {{radius_md}}px {{radius_md}}px 0 0;
-    padding: {{spacing_sm}}px {{spacing_lg}}px;
+    border: none;
+    border-radius: {{radius_full}}px;
+    padding: 5px {{spacing_lg}}px;
     margin-right: {{spacing_xs}}px;
     font-size: {{typo_base}}px;
+    font-weight: {{typo_weight_medium}};
     min-width: {{tab_min_w}}px;
 }
 
 QTabBar::tab:selected {
-    background: {{bg}};
-    color: {{text}};
-    border-color: {{border}};
-    border-bottom-color: {{bg}};
+    background: {{accent}};
+    color: {{accent_text}};
 }
 
 QTabBar::tab:hover:!selected {
     background: {{surface_hover}};
-    color: {{accent}};
-}
-
-QTabBar::tab:selected:hover {
-    background: {{surface_hover}};
-    color: {{accent}};
+    color: {{text_subtle}};
 }
 
 /* ──────────────────────────────────────────────
@@ -554,14 +611,30 @@ QMenu::item {
 }
 
 QMenu::item:selected {
-    background: {{accent}};
-    color: {{accent_text}};
+    background: {{surface_hover}};
+    color: {{accent}};
 }
 
 QMenu::separator {
     height: 1px;
-    background: {{border}};
+    background: {{border_subtle}};
     margin: {{spacing_xs}}px {{spacing_md}}px;
+}
+
+/* ──────────────────────────────────────────────
+   Alert banner (ffmpeg warning)
+   ────────────────────────────────────────────── */
+QFrame#alertBanner {
+    background: {{error_subtle}};
+    border: 1px solid {{error}};
+    border-radius: {{radius_md}}px;
+}
+
+QFrame#alertBanner QLabel {
+    color: {{error}};
+    font-size: {{typo_sm}}px;
+    background: transparent;
+    border: none;
 }
 
 /* ──────────────────────────────────────────────
@@ -573,6 +646,7 @@ QMenu::separator {
   {{surface_hover}}     → bg.tertiary
   {{text}}              → text.primary
   {{text_muted}}        → text.muted
+  {{text_subtle}}       → text.secondary
   {{border}}            → border.default
   {{border_subtle}}     → border.subtle
   {{border_focus}}      → border.focus
@@ -582,44 +656,24 @@ QMenu::separator {
   {{accent_text}}       → text.inverse
   {{success}}           → success
   {{error}}             → error
+  {{error_subtle}}      → error.subtle
   {{warning}}           → warning
   {{focus_ring}}        → focus.ring
-  {{focus_ring_alpha}}  → focus.ring.alpha
   {{typo_family}}       → font.family
-  {{typo_base}}         → font.size.base
-  {{typo_xs}}           → font.size.xs
-  {{typo_sm}}           → font.size.sm
-  {{typo_lg}}           → font.size.lg
-  {{typo_xl}}           → font.size.xl
-  {{typo_xxl}}          → font.size.xxl
-  {{typo_weight_normal}} → font.weight.normal
-  {{typo_weight_medium}} → font.weight.medium
-  {{typo_weight_semibold}} → font.weight.semibold
-  {{typo_weight_bold}}   → font.weight.bold
-  {{typo_lh_tight}}      → line.height.tight
-  {{typo_lh_normal}}     → line.height.normal
-  {{spacing_xs}}         → spacing.xs
-  {{spacing_sm}}         → spacing.sm
-  {{spacing_md}}         → spacing.md
-  {{spacing_lg}}         → spacing.lg
-  {{spacing_xl}}         → spacing.xl
-  {{spacing_xxl}}        → spacing.xxl
-  {{spacing_sm_plus}}    → spacing.sm + 2
-  {{spacing_sm_minus}}   → spacing.sm - 2
-  {{radius_sm}}          → radius.sm
-  {{radius_md}}          → radius.md
-  {{radius_lg}}          → radius.lg
-  {{radius_xl}}          → radius.xl
-  {{btn_height}}         → 36 (2 * spacing.lg)
-  {{input_height}}       → 36
-  {{input_focus_pad}}    → spacing.md + 4
-  {{icon_btn_size}}      → 36
-  {{icon_md}}            → icon.size.md
-  {{progress_h}}         → 20
-  {{item_progress_h}}    → 6
-  {{scrollbar_w}}        → 8
-  {{scrollbar_w_half}}   → 4
-  {{scrollbar_handle_min}} → 24
-  {{combo_btn_w}}        → 24
-  {{tab_min_w}}          → 80
+  {{typo_base}}         → font.size.base (14)
+  {{typo_xs}}           → font.size.xs (11)
+  {{typo_sm}}           → font.size.sm (12)
+  {{typo_lg}}           → font.size.lg (16)
+  {{radius_sm/md/lg}}   → radius tokens
+  {{radius_full}}       → 9999
+  {{spacing_*}}         → spacing tokens (4/8/12/16/24/32)
+  {{btn_height}}        → 26
+  {{input_height}}      → 26
+  {{icon_btn_size}}     → 36
+  {{progress_h}}        → 18
+  {{item_progress_h}}   → 6
+  {{scrollbar_*}}       → scrollbar tokens
+  {{combo_btn_w}}       → 26
+  {{combo_arrow}}       → url(.../combo-arrow-{muted}.png) مولَّد عند التشغيل
+  {{tab_min_w}}         → 80
 */

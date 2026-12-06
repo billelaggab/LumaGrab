@@ -9,6 +9,7 @@ from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent, QIcon, QPixm
 from PySide6.QtWidgets import (
     QApplication,
     QAbstractItemView,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -117,16 +118,20 @@ class MainWindow(QMainWindow):
         central = QWidget()
         self.setCentralWidget(central)
         layout = QVBoxLayout(central)
-        layout.setContentsMargins(SPACING["md"], SPACING["sm"], SPACING["md"], SPACING["sm"])
-        layout.setSpacing(SPACING["md"])
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        # شريط الأدوات العلوي
-        toolbar = QHBoxLayout()
-        toolbar.setSpacing(SPACING["sm"])
+        # ── شريط الرأس: الهوية + الأزرار على سطح منفصل ──
+        header = QFrame()
+        header.setObjectName("headerBar")
+        header_layout = QHBoxLayout(header)
+        header_layout.setContentsMargins(
+            SPACING["lg"], SPACING["sm"], SPACING["lg"], SPACING["sm"]
+        )
+        header_layout.setSpacing(SPACING["sm"])
 
         self.brand_label = QLabel("LumaGrab")
         self.brand_label.setObjectName("brand")
-        self.brand_label.setStyleSheet(f"font-size: {TYPOGRAPHY['size']['xl']}px; font-weight: {TYPOGRAPHY['weight']['bold']};")
         brand_icon = QLabel()
         logo_path = resource_path("icons/app.svg")
         if logo_path.exists():
@@ -140,34 +145,46 @@ class MainWindow(QMainWindow):
                         Qt.TransformationMode.SmoothTransformation,
                     )
                 )
-        toolbar.addWidget(brand_icon)
-        toolbar.addWidget(self.brand_label)
-        toolbar.addSpacing(SPACING["sm"])
+        header_layout.addWidget(brand_icon)
+        header_layout.addWidget(self.brand_label)
+        header_layout.addSpacing(SPACING["lg"])
 
         self.add_btn = QPushButton()
         self.add_btn.setObjectName("accent")
         self.add_btn.clicked.connect(self._open_add_dialog)
-        toolbar.addWidget(self.add_btn)
+        header_layout.addWidget(self.add_btn)
 
         self.pause_all_btn = QPushButton()
+        self.pause_all_btn.setObjectName("quiet")
         self.pause_all_btn.clicked.connect(self._pause_all)
-        toolbar.addWidget(self.pause_all_btn)
+        header_layout.addWidget(self.pause_all_btn)
 
         self.resume_all_btn = QPushButton()
+        self.resume_all_btn.setObjectName("quiet")
         self.resume_all_btn.clicked.connect(self._resume_all)
-        toolbar.addWidget(self.resume_all_btn)
+        header_layout.addWidget(self.resume_all_btn)
 
         self.clear_btn = QPushButton()
+        self.clear_btn.setObjectName("quiet")
         self.clear_btn.clicked.connect(self._clear_completed)
-        toolbar.addWidget(self.clear_btn)
+        header_layout.addWidget(self.clear_btn)
 
-        toolbar.addStretch()
+        header_layout.addStretch()
 
         self.settings_btn = QPushButton()
+        self.settings_btn.setObjectName("quiet")
         self.settings_btn.clicked.connect(self._open_settings)
-        toolbar.addWidget(self.settings_btn)
+        header_layout.addWidget(self.settings_btn)
 
-        layout.addLayout(toolbar)
+        layout.addWidget(header)
+
+        # ── محتوى: أوامر + قائمة (هوامش داخلية) ──
+        body = QWidget()
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(
+            SPACING["lg"], SPACING["md"], SPACING["lg"], SPACING["md"]
+        )
+        body_layout.setSpacing(SPACING["md"])
 
         # صف إضافة سريع: حقل الرابط + زر الإضافة
         url_row = QHBoxLayout()
@@ -181,22 +198,55 @@ class MainWindow(QMainWindow):
         self.quick_add_btn.setObjectName("accent")
         self.quick_add_btn.clicked.connect(self._quick_add)
         url_row.addWidget(self.quick_add_btn)
-        layout.addLayout(url_row)
+        body_layout.addLayout(url_row)
 
         # تنبيه غياب ffmpeg (يظهر فقط عند الحاجة)
-        self.ffmpeg_banner = QWidget()
+        self.ffmpeg_banner = QFrame()
+        self.ffmpeg_banner.setObjectName("alertBanner")
         banner_layout = QHBoxLayout(self.ffmpeg_banner)
-        banner_layout.setContentsMargins(SPACING["sm"], SPACING["xs"], SPACING["sm"], SPACING["xs"])
+        banner_layout.setContentsMargins(SPACING["md"], SPACING["sm"], SPACING["sm"], SPACING["sm"])
         banner_layout.setSpacing(SPACING["sm"])
         self.ffmpeg_banner_label = QLabel()
         self.ffmpeg_banner_label.setWordWrap(True)
-        self.ffmpeg_banner_label.setStyleSheet(f"color: #D64545; font-size: {TYPOGRAPHY['size']['sm']}px;")
+        self.ffmpeg_banner_label.setProperty("muted", True)
         banner_layout.addWidget(self.ffmpeg_banner_label, 1)
         self.ffmpeg_banner_btn = QPushButton()
         self.ffmpeg_banner_btn.clicked.connect(self._install_ffmpeg)
         banner_layout.addWidget(self.ffmpeg_banner_btn)
-        layout.addWidget(self.ffmpeg_banner)
+        body_layout.addWidget(self.ffmpeg_banner)
         self.ffmpeg_banner.setVisible(not ffmpeg_available())
+
+        # حالة "القائمة فارغة" + قائمة التحميلات
+        self.empty_state = QWidget()
+        empty_layout = QVBoxLayout(self.empty_state)
+        empty_layout.setSpacing(SPACING["sm"])
+        empty_layout.addStretch()
+        empty_icon = QLabel()
+        empty_logo = resource_path("icons/app.svg")
+        if empty_logo.exists():
+            pix = QPixmap(str(empty_logo))
+            if not pix.isNull():
+                empty_icon.setPixmap(
+                    pix.scaled(
+                        56,
+                        56,
+                        Qt.AspectRatioMode.KeepAspectRatio,
+                        Qt.TransformationMode.SmoothTransformation,
+                    )
+                )
+        empty_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_title = QLabel()
+        self.empty_title.setObjectName("emptyStateTitle")
+        self.empty_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_hint = QLabel()
+        self.empty_hint.setObjectName("emptyState")
+        self.empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_hint.setWordWrap(True)
+        empty_layout.addWidget(empty_icon)
+        empty_layout.addWidget(self.empty_title)
+        empty_layout.addWidget(self.empty_hint)
+        empty_layout.addStretch()
+        body_layout.addWidget(self.empty_state, stretch=1)
 
         # قائمة التحميلات (QListWidget لدعم QWidget كعناصر)
         self.list_widget = QListWidget()
@@ -206,26 +256,39 @@ class MainWindow(QMainWindow):
             QAbstractItemView.SelectionMode.NoSelection
         )
         self.list_widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        layout.addWidget(self.list_widget, stretch=1)
+        body_layout.addWidget(self.list_widget, stretch=1)
+        self.list_widget.setVisible(False)
 
-        # شريط الحالة + زر السجل
-        status_row = QHBoxLayout()
+        layout.addWidget(body, stretch=1)
+
+        # ── شريط التذييل: الحالة + السجل ──
+        footer = QFrame()
+        footer.setObjectName("footerBar")
+        status_row = QHBoxLayout(footer)
+        status_row.setContentsMargins(
+            SPACING["lg"], SPACING["xs"], SPACING["lg"], SPACING["xs"]
+        )
         status_row.setSpacing(SPACING["sm"])
         self.status_label = self._status_label("")
         status_row.addWidget(self.status_label, stretch=1)
         self.history_btn = QPushButton()
+        self.history_btn.setObjectName("quiet")
         self.history_btn.clicked.connect(self._open_history)
         status_row.addWidget(self.history_btn)
-        layout.addLayout(status_row)
+        layout.addWidget(footer)
 
     def _status_label(self, text: str):
         from PySide6.QtWidgets import QLabel
         lbl = QLabel(text)
-        lbl.setStyleSheet(
-            f"color: #6B6B6B; font-size: {TYPOGRAPHY['size']['xs']}px; "
-            f"padding: {SPACING['xs']}px {SPACING['sm']}px;"
-        )
+        lbl.setObjectName("statusLabel")
         return lbl
+
+    def _sync_empty_state(self) -> None:
+        """يُبدّل بين حالة 'قائمة فارغة' والقائمة حسب وجود مهام."""
+
+        has_items = bool(self.task_widgets)
+        self.empty_state.setVisible(not has_items)
+        self.list_widget.setVisible(has_items)
 
     def _tray_icon(self) -> TrayIcon:
         if not hasattr(self, "_tray"):
@@ -259,6 +322,8 @@ class MainWindow(QMainWindow):
         self.quick_add_btn.setText(tr("queue.add"))
         self.quick_add_btn.setToolTip(tr("queue.add"))
         self.url_edit.setPlaceholderText(tr("add.url_placeholder"))
+        self.empty_title.setText(tr("queue.empty_title"))
+        self.empty_hint.setText(tr("queue.empty_hint"))
         self.ffmpeg_banner_label.setText(tr("warn.ffmpeg_missing"))
         if self._ffmpeg_installer is None:
             self.ffmpeg_banner_btn.setVisible(True)
@@ -449,6 +514,7 @@ class MainWindow(QMainWindow):
 
         self.task_widgets[task_id] = list_item
         self.item_widgets[task_id] = item_widget
+        self._sync_empty_state()
         self._update_status()
 
     def _on_task_removed(self, task_id: str) -> None:
@@ -461,6 +527,7 @@ class MainWindow(QMainWindow):
                 self.list_widget.takeItem(row)
         self.item_widgets.pop(task_id, None)
         self._notified_completed.discard(task_id)
+        self._sync_empty_state()
         self._update_status()
 
     def _on_task_updated(self, task_id: str) -> None:

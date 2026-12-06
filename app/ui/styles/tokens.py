@@ -3,37 +3,39 @@
 from __future__ import annotations
 
 # ──────────────────────────────────────────────
-# LIGHT THEME
+# LIGHT THEME — "Luminous Precision"
+# Cool blue-based neutral scale + royal blue primary + warm gold accent
 # ──────────────────────────────────────────────
 LIGHT: dict[str, str] = {
-    # Background layers
-    "bg.primary": "#FAFAFA",       # Main window background
+    # Background layers — blue-tinted neutrals for depth
+    "bg.primary": "#F4F6FA",       # App background — cool near-white
     "bg.secondary": "#FFFFFF",     # Cards, panels, inputs
-    "bg.tertiary": "#F0F0F0",      # Hover states, elevated surfaces
+    "bg.tertiary": "#EBEFF6",      # Hover states, elevated surfaces
 
-    # Text
-    "text.primary": "#1A1A1A",
-    "text.secondary": "#4A4A4A",
-    "text.muted": "#8A8A8A",       # Captions, hints
+    # Text — deep blue-black for contrast
+    "text.primary": "#0E1B2E",
+    "text.secondary": "#3E4C63",
+    "text.muted": "#7A8699",       # Captions, hints
     "text.inverse": "#FFFFFF",     # On accent
 
-    # Borders
-    "border.default": "#D0D0D0",
-    "border.focus": "#F5B700",     # Accent focus ring
-    "border.subtle": "#E8E8E8",
+    # Borders — cool grey-blue
+    "border.default": "#CBD4E1",
+    "border.focus": "#F5B700",     # Brand gold focus ring
+    "border.subtle": "#E3E8F0",
 
-    # Accent (brand gold)
+    # Accent (brand gold — user-configurable at runtime via ThemeManager)
     "accent.primary": "#F5B700",
     "accent.hover": "#E0A800",
     "accent.pressed": "#CC9900",
 
     # Semantic
-    "success": "#2E9E5B",
-    "success.hover": "#27874E",
-    "error": "#D64545",
-    "error.hover": "#C03A3A",
-    "warning": "#E08A00",
-    "warning.hover": "#CC7700",
+    "success": "#16A34A",
+    "success.hover": "#15803D",
+    "error": "#DC2626",
+    "error.hover": "#B91C1C",
+    "error.subtle": "#FCECEC",
+    "warning": "#EA580C",
+    "warning.hover": "#C2410C",
 
     # Focus ring (used in QSS)
     "focus.ring": "#F5B700",
@@ -41,21 +43,21 @@ LIGHT: dict[str, str] = {
 }
 
 # ──────────────────────────────────────────────
-# DARK THEME
+# DARK THEME — blue-black surfaces, warm gold accent
 # ──────────────────────────────────────────────
 DARK: dict[str, str] = {
-    "bg.primary": "#121212",
-    "bg.secondary": "#1E1E1E",
-    "bg.tertiary": "#2A2A2A",
+    "bg.primary": "#12151B",
+    "bg.secondary": "#1A1F27",
+    "bg.tertiary": "#242B36",
 
-    "text.primary": "#EDEDED",
-    "text.secondary": "#B0B0B0",
-    "text.muted": "#888888",
-    "text.inverse": "#121212",
+    "text.primary": "#E9EDF4",
+    "text.secondary": "#AFB8C7",
+    "text.muted": "#7E8899",
+    "text.inverse": "#12151B",
 
-    "border.default": "#3A3A3A",
+    "border.default": "#2E3745",
     "border.focus": "#FFC933",
-    "border.subtle": "#2E2E2E",
+    "border.subtle": "#252C37",
 
     "accent.primary": "#FFC933",
     "accent.hover": "#FFD45C",
@@ -65,6 +67,7 @@ DARK: dict[str, str] = {
     "success.hover": "#6DD39E",
     "error": "#FF6B6B",
     "error.hover": "#FF8C8C",
+    "error.subtle": "#2B1B1F",
     "warning": "#FFB02E",
     "warning.hover": "#FFC05C",
 
@@ -87,6 +90,7 @@ SEMANTIC_ALIASES = {
     "text_muted": "text.muted",
     "text_subtle": "text.secondary",
     "text_on_accent": "text.inverse",
+    "accent_text": "text.inverse",
 
     # Border
     "border": "border.default",
@@ -97,11 +101,11 @@ SEMANTIC_ALIASES = {
     "accent": "accent.primary",
     "accent_hover": "accent.hover",
     "accent_pressed": "accent.pressed",
-    "accent_text": "text_on_accent",
 
     # Semantic
     "success": "success",
     "error": "error",
+    "error_subtle": "error.subtle",
     "warning": "warning",
 
     # Focus
@@ -150,7 +154,7 @@ RADIUS = {
 # TYPOGRAPHY
 # ──────────────────────────────────────────────
 TYPOGRAPHY = {
-    "family": '"Tajawal", "Segoe UI", "Roboto", "Helvetica Neue", Arial, sans-serif',
+    "family": '"Segoe UI Variable", "Segoe UI", "Tajawal", "Inter", -apple-system, sans-serif',
     "size": {
         "xs": 11,
         "sm": 12,
@@ -248,19 +252,20 @@ def all_tokens(theme_name: str) -> dict[str, str]:
     result["radius_md"] = str(RADIUS["md"])
     result["radius_lg"] = str(RADIUS["lg"])
     result["radius_xl"] = str(RADIUS["xl"])
+    result["radius_full"] = str(RADIUS["full"])
 
     # Add derived/constant tokens
-    result["btn_height"] = "24"
-    result["input_height"] = "24"
+    result["btn_height"] = "26"
+    result["input_height"] = "26"
     result["input_focus_pad"] = str(SPACING["md"] + 4)
     result["icon_btn_size"] = "36"
     result["icon_md"] = str(ICON_SIZE["md"])
-    result["progress_h"] = "20"
+    result["progress_h"] = "18"
     result["item_progress_h"] = "6"
     result["scrollbar_w"] = "8"
     result["scrollbar_w_half"] = "4"
     result["scrollbar_handle_min"] = "24"
-    result["combo_btn_w"] = "24"
+    result["combo_btn_w"] = "26"
     result["tab_min_w"] = "80"
 
     return result

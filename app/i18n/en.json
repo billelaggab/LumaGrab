@@ -17,6 +17,8 @@
   "queue.open_file": "Open File",
   "queue.open_folder": "Open Folder",
   "queue.remove": "Remove",
+  "queue.empty_title": "No downloads yet",
+  "queue.empty_hint": "Paste a URL above or drop links here to get started",
   "status.active": "{n} active",
   "status.queued": "{n} queued",
   "status.speed": "↓ {speed}",

@@ -15,7 +15,16 @@ from PySide6.QtWidgets import (
 from app.core.thumbnail_cache import ThumbnailCache
 from app.i18n.translator import Translator
 from app.models.download_task import DownloadTask, TaskState
-from app.ui.styles.tokens import resolve_token, get_theme_dict, SPACING, RADIUS, TYPOGRAPHY, STATE_COLORS, ICON_SIZE
+from app.ui.styles.tokens import SPACING, RADIUS, TYPOGRAPHY, STATE_COLORS, ICON_SIZE
+
+# تعيين توكن الحالة → اسم النبرة الذي يفهمه QSS [tone="..."]
+_TONE_FROM_TOKEN: dict[str, str] = {
+    "success": "success",
+    "error": "error",
+    "warning": "warning",
+    "text.muted": "muted",
+    "accent.primary": "accent",
+}
 from app.ui.widgets.kind_badge import KindBadge
 from app.ui.widgets.speed_progress_bar import SpeedProgressBar
 from app.ui.widgets.thumbnail_label import ThumbnailLabel
@@ -158,7 +167,7 @@ class DownloadItem(QWidget):
         btn = QPushButton()
         btn.setIcon(self.style().standardIcon(pixmap))
         btn.setIconSize(QSize(ICON_SIZE["md"], ICON_SIZE["md"]))
-        btn.setFixedSize(ICON_SIZE["lg"], ICON_SIZE["lg"])
+        btn.setFixedSize(26, 26)
         btn.setObjectName("iconButton")
         btn.setToolTip(tooltip)
         btn.setAccessibleName(tooltip)
@@ -282,10 +291,9 @@ class DownloadItem(QWidget):
             self.title_label.setProperty("state", state_name)
             self._repolish(self.title_label)
 
-        # Use STATE_COLORS token mapping for consistent theming
-        color_key = STATE_COLORS.get(state.value, "accent")
-        theme = get_theme_dict("light")  # resolved at runtime by ThemeManager
-        tone = resolve_token(color_key, theme)
+        # التوكن → اسم النبرة الذي يفهمه QSS ([tone="..."]) — لا hex
+        token = STATE_COLORS.get(state.value, "accent")
+        tone = _TONE_FROM_TOKEN.get(token, "accent")
         bar = self.progress.bar
         if bar.property("tone") != tone:
             bar.setProperty("tone", tone)

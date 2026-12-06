@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QObject, Signal
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QObject, QPoint, Qt, Signal
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPolygon, QPixmap
 from PySide6.QtWidgets import QApplication
 
 from app.ui.styles.tokens import DARK_FLAT, LIGHT_FLAT
@@ -87,8 +87,41 @@ class ThemeManager(QObject):
         result["ACCENT"] = accent
         result["ACCENT_HOVER"] = accent_hover
         result["ACCENT_PRESSED"] = accent_pressed
-        
+
+        # سهم القائمة المنسدلة: صورة مولَّدة بلون النص الهادئ للمظهر الحالي
+        result["combo_arrow"] = f'url("{self._ensure_arrow_png(result.get("text_muted", "#7A8699"))}")'
+
         return result
+
+    @staticmethod
+    def _ensure_arrow_png(color: str) -> str:
+        """يولّد (أو يعيد مسار) صورة سهم القائمة المنسدلة بلون محدَّد.
+        مطلوبة لأن Qt لا يرسم مثلثًا من الحدود ولا يقبل صوراً مضمّنة."""
+
+        try:
+            from app.utils.paths import app_data_dir
+
+            out_dir = app_data_dir() / "ui"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            path = out_dir / f"combo-arrow-{color.lstrip('#').lower()}.png"
+
+            if not path.exists():
+                pm = QPixmap(12, 8)
+                pm.fill(Qt.GlobalColor.transparent)
+                painter = QPainter(pm)
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(color))
+                painter.drawPolygon(
+                    QPolygon([QPoint(2, 2), QPoint(10, 2), QPoint(6, 7)])
+                )
+                painter.end()
+                pm.save(str(path), "PNG")
+
+            # مسارات Windows بشرطة مائلة فقط داخل url() حتى لا تُعامل كهروب
+            return path.as_posix()
+        except Exception:
+            return ""
 
     # ------------------------------------------------------------------
     # التطبيق

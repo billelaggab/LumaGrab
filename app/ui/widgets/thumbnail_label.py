@@ -68,8 +68,9 @@ class ThumbnailLabel(QLabel):
         self._width, self._height = self._calculate_size(base_size, kind)
         self.setFixedSize(self._width, self._height)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setScaledContents(False)  # نتحكم في التحجيم يدوياً للحفاظ على النسبة
-        self.setStyleSheet("border-radius: 8px; background: #333333;")
+        self.setScaledContents(False)  # نتحكم في التحجيم يدويًا للحفاظ على النسبة
+        # التنسيق عبر QSS (objectName) — يتكيّف مع المظهر الفاتح/الداكن
+        self.setObjectName("thumb")
         self._show_placeholder()
 
     def _calculate_size(self, base_size: int, kind: VideoKind) -> tuple[int, int]:

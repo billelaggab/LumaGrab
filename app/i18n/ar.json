@@ -17,6 +17,8 @@
   "queue.open_file": "فتح الملف",
   "queue.open_folder": "فتح المجلد",
   "queue.remove": "حذف",
+  "queue.empty_title": "لا توجد تحميلات بعد",
+  "queue.empty_hint": "الصق رابطًا بالأعلى أو أفلت الروابط هنا للبدء",
   "status.active": "{n} نشط",
   "status.queued": "{n} في الانتظار",
   "status.speed": "↓ {speed}",

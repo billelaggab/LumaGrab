@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLineEdit,
     QPushButton,
+    QSizePolicy,
     QSpinBox,
     QTabWidget,
     QVBoxLayout,
@@ -43,7 +44,7 @@ class SettingsDialog(QDialog):
         self.translator = translator
         self.settings = settings_manager.settings
         self.setWindowTitle(self.translator.tr("settings.title"))
-        self.setMinimumWidth(520)
+        self.setMinimumSize(600, 460)
 
         self._build_ui()
         self._load_values()
@@ -71,22 +72,30 @@ class SettingsDialog(QDialog):
         save_dir_layout = QHBoxLayout(save_dir_row)
         save_dir_layout.setContentsMargins(0, 0, 0, 0)
         self.save_dir_edit = QLineEdit(self.settings.save_dir)
-        save_dir_layout.addWidget(self.save_dir_edit, stretch=1)
+        self.save_dir_edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self._constrain_field(self.save_dir_edit, 420)
+        save_dir_layout.addWidget(self.save_dir_edit)
         self.save_dir_browse_btn = QPushButton(self.translator.tr("common.browse"))
         self.save_dir_browse_btn.clicked.connect(self._browse_save_dir)
         save_dir_layout.addWidget(self.save_dir_browse_btn)
+        save_dir_layout.addStretch()
         general_layout.addRow(self.translator.tr("settings.save_dir"), save_dir_row)
 
         self.filename_edit = QLineEdit(self.settings.filename_template)
+        self._constrain_field(self.filename_edit, 420)
         general_layout.addRow(
             self.translator.tr("settings.filename_template"), self.filename_edit
         )
 
-        self.clipboard_check = QCheckBox(self.translator.tr("settings.watch_clipboard"))
+        # مراقبة الحافظة
+        self.clipboard_check = QCheckBox()
+        self.clipboard_check.setFixedSize(26, 26)
         self.clipboard_check.setChecked(self.settings.watch_clipboard)
         general_layout.addRow(self.translator.tr("settings.watch_clipboard"), self.clipboard_check)
 
-        self.tray_check = QCheckBox(self.translator.tr("settings.minimize_to_tray"))
+        # تصغير إلى شريط النظام
+        self.tray_check = QCheckBox()
+        self.tray_check.setFixedSize(26, 26)
         self.tray_check.setChecked(self.settings.minimize_to_tray)
         general_layout.addRow(self.translator.tr("settings.minimize_to_tray"), self.tray_check)
 
@@ -95,7 +104,7 @@ class SettingsDialog(QDialog):
         accent_layout = QHBoxLayout(accent_row)
         accent_layout.setContentsMargins(0, 0, 0, 0)
         self.accent_color_preview = QPushButton()
-        self.accent_color_preview.setFixedSize(28, 28)
+        self.accent_color_preview.setFixedSize(26, 26)  # 24 محتوى + حدّان = 26
         self.accent_color_preview.setCursor(Qt.CursorShape.PointingHandCursor)
         self._update_accent_preview(self.settings.accent_color)
         self.accent_color_preview.clicked.connect(self._pick_accent_color)
@@ -171,7 +180,7 @@ class SettingsDialog(QDialog):
 
         tabs.addTab(behavior, self.translator.tr("settings.behavior"))
 
-        layout.addWidget(tabs)
+        layout.addWidget(tabs, stretch=1)
 
         # الأزرار
         buttons = QDialogButtonBox(
@@ -182,14 +191,27 @@ class SettingsDialog(QDialog):
         ok_btn.setObjectName("accent")
         cancel_btn = buttons.button(QDialogButtonBox.StandardButton.Cancel)
         cancel_btn.setText(self.translator.tr("common.cancel"))
+        cancel_btn.setObjectName("quiet")
         buttons.accepted.connect(self._save_and_accept)
         buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
+        btn_row = QHBoxLayout()
+        btn_row.addStretch()
+        btn_row.addWidget(buttons)
+        layout.addLayout(btn_row)
 
     def _update_accent_preview(self, color: str) -> None:
-        """تحديث زر معاينة اللون."""
+        """تحديث زر معاينة اللون — 24px محتوى + حدّ 1px ×2 = 26px إجمالي."""
         self.accent_color_preview.setStyleSheet(
-            f"background-color: {color}; border: 1px solid #888; border-radius: 4px;"
+            "QPushButton {"
+            f"background-color: {color};"
+            "border: 1px solid rgba(0,0,0,0.15);"
+            "border-radius: 4px;"
+            "padding: 0px;"
+            "min-width: 24px;"
+            "max-width: 24px;"
+            "min-height: 24px;"
+            "max-height: 24px;"
+            "}"
         )
 
     def _pick_accent_color(self) -> None:
@@ -209,7 +231,13 @@ class SettingsDialog(QDialog):
         cb.addItems(items)
         if current in items:
             cb.setCurrentText(current)
+        cb.setMaximumWidth(320)
         return cb
+
+    @staticmethod
+    def _constrain_field(widget: QWidget, width: int = 400) -> None:
+        """يقيّد أقصى عرض لحقل داخل نموذج حتى لا يمتد بعرض النافذة كاملة."""
+        widget.setMaximumWidth(width)
 
     def _fps_combo(self, current: Optional[int]):
         cb = QComboBox()
