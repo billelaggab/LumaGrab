@@ -183,6 +183,13 @@ class ThemeManager(QObject):
         for key, value in tokens.items():
             qss = qss.replace("{{" + key + "}}", value)
         self.app.setStyleSheet(qss)
+        # أيقونات QtAwesome تُلوَّن وقت الإنشاء ← نعيد رسم المسجَّلة باللون الجديد
+        try:
+            from app.ui import icons
+
+            icons.refresh()
+        except Exception:
+            pass
 
     def _adjust_color(self, hex_color: str, amount: int) -> str:
         """يعدل سطوع اللون (موجب = أفتح، سالب = أغمق)."""

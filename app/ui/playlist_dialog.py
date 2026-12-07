@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.i18n.translator import Translator
+from app.ui.icons import set_button_icon
 
 
 class PlaylistDialog(QDialog):
@@ -40,9 +41,13 @@ class PlaylistDialog(QDialog):
 
         # أزرار تحديد الكل / عكس
         sel_row = QHBoxLayout()
+        sel_row.setSpacing(4)
         self.select_all_btn = QPushButton("تحديد الكل")
         self.select_none_btn = QPushButton("إلغاء الكل")
         self.invert_btn = QPushButton("عكس التحديد")
+        set_button_icon(self.select_all_btn, "fa6s.check-double", "text")
+        set_button_icon(self.select_none_btn, "fa6s.xmark", "text")
+        set_button_icon(self.invert_btn, "fa6s.right-left", "text")
         self.select_all_btn.clicked.connect(self._select_all)
         self.select_none_btn.clicked.connect(self._select_none)
         self.invert_btn.clicked.connect(self._invert)
@@ -67,6 +72,12 @@ class PlaylistDialog(QDialog):
         )
         buttons.button(QDialogButtonBox.StandardButton.Ok).setText("موافق")
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("إلغاء")
+        set_button_icon(
+            buttons.button(QDialogButtonBox.StandardButton.Ok), "fa6s.check", "text"
+        )
+        set_button_icon(
+            buttons.button(QDialogButtonBox.StandardButton.Cancel), "fa6s.xmark", "text"
+        )
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

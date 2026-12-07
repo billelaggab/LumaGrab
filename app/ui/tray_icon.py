@@ -6,6 +6,7 @@ from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QSystemTrayIcon, QMenu
 
 from app.i18n.translator import Translator
+from app.ui import icons
 
 
 class TrayIcon(QSystemTrayIcon):
@@ -30,6 +31,13 @@ class TrayIcon(QSystemTrayIcon):
         self.resume_all_action = QAction(self.translator.tr("tray.resume_all"), self)
         self.settings_action = QAction(self.translator.tr("tray.settings"), self)
         self.exit_action = QAction(self.translator.tr("tray.exit"), self)
+
+        icons.set_action_icon(self.show_action, "fa6s.eye", "text")
+        icons.set_action_icon(self.hide_action, "fa6s.eye-slash", "muted")
+        icons.set_action_icon(self.pause_all_action, "fa6s.pause", "text")
+        icons.set_action_icon(self.resume_all_action, "fa6s.play", "text")
+        icons.set_action_icon(self.settings_action, "fa6s.gear", "text")
+        icons.set_action_icon(self.exit_action, "fa6s.right-from-bracket", "error")
 
         self._menu.addAction(self.show_action)
         self._menu.addAction(self.hide_action)

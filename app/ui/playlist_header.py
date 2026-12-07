@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QStyle,
     QVBoxLayout,
     QWidget,
 )
@@ -22,7 +21,8 @@ from PySide6.QtWidgets import (
 from app.core.thumbnail_cache import ThumbnailCache
 from app.i18n.translator import Translator
 from app.models.download_task import VideoKind
-from app.ui.styles.tokens import SPACING
+from app.ui import icons
+from app.ui.styles.tokens import SPACING, ICON_SIZE
 from app.ui.widgets.speed_progress_bar import SpeedProgressBar
 from app.ui.widgets.thumbnail_label import ThumbnailLabel
 
@@ -142,12 +142,7 @@ class PlaylistHeader(QWidget):
 
         if expanded != self._expanded:
             self._expanded = expanded
-        arrow = (
-            QStyle.StandardPixmap.SP_ArrowDown
-            if expanded
-            else QStyle.StandardPixmap.SP_ArrowRight
-        )
-        self.toggle_btn.setIcon(self.style().standardIcon(arrow))
+        self._render_toggle_icon(expanded)
         key = "playlist.collapse" if expanded else "playlist.expand"
         tip = self.translator.tr(key)
         self.toggle_btn.setToolTip(tip)
@@ -159,6 +154,16 @@ class PlaylistHeader(QWidget):
     @property
     def expanded(self) -> bool:
         return self._expanded
+
+    def _render_toggle_icon(self, expanded: bool) -> None:
+        """سهم الطي: لأسفل حين مكشف، ونحو بداية السطر حين مطوي (يتبع RTL)."""
+
+        rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        if expanded:
+            name = "fa6s.chevron-down"
+        else:
+            name = "fa6s.chevron-left" if rtl else "fa6s.chevron-right"
+        icons.set_button_icon(self.toggle_btn, name, "subtle", size=ICON_SIZE["md"])
 
     def _on_toggle_clicked(self) -> None:
         self.toggle_requested.emit(self.playlist_id)
@@ -188,6 +193,7 @@ class PlaylistHeader(QWidget):
     def changeEvent(self, event: QEvent) -> None:
         if event.type() == QEvent.Type.LayoutDirectionChange:
             self._apply_direction()
+            self._render_toggle_icon(self._expanded)
         super().changeEvent(event)
 
     def resizeEvent(self, event) -> None:

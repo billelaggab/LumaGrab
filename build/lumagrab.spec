@@ -9,7 +9,7 @@ Output: dist/LumaGrab/LumaGrab.exe
 
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ROOT = Path(SPECPATH).parent
 
@@ -25,9 +25,14 @@ datas = [
     (str(ROOT / "app" / "i18n" / "en.json"), "app/i18n"),
     (str(ROOT / "app" / "i18n" / "ar.json"), "app/i18n"),
     (str(ROOT / "app" / "ui" / "styles" / "base.qss.tpl"), "app/ui/styles"),
+    # خطوط أيقونات QtAwesome (Font Awesome...) — تُحمَّل من مجلد الحزمة
 ]
 
-hiddenimports = collect_submodules("yt_dlp")
+# qtpy يختار الربط (PySide6) ديناميكياً ← نضمّن وحداته صراحة
+hiddenimports = collect_submodules("yt_dlp") + collect_submodules("qtpy")
+
+# بيانات QtAwesome: ملفات الخطوط وأسماء المحارف تُقرأ من مجلد الحزمة
+datas += collect_data_files("qtawesome")
 
 a = Analysis(
     [str(ROOT / "main.py")],

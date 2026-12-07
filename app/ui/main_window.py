@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QMainWindow,
@@ -39,6 +38,7 @@ from app.ui.add_dialog import AddDialog, AnalyzeThread, QUALITY_LABELS
 from app.ui.download_item import DownloadItem
 from app.ui.ffmpeg_install import FfmpegInstaller
 from app.ui.history_dialog import HistoryDialog
+from app.ui.icons import set_button_icon
 from app.ui.notification import NotificationManager
 from app.ui.playlist_header import PlaylistHeader
 from app.ui.quality_warning import quality_warning
@@ -46,6 +46,7 @@ from app.ui.settings_dialog import SettingsDialog
 from app.ui.styles.tokens import SPACING, RADIUS, TYPOGRAPHY
 from app.ui.theme_manager import ThemeManager
 from app.ui.tray_icon import TrayIcon
+from app.ui.widgets.icon_line_edit import IconLineEdit
 from app.utils.ffmpeg import ffmpeg_available
 from app.utils.helpers import format_speed
 from app.utils.paths import download_dir, resource_path
@@ -162,21 +163,25 @@ class MainWindow(QMainWindow):
         self.add_btn = QPushButton()
         self.add_btn.setObjectName("accent")
         self.add_btn.clicked.connect(self._open_add_dialog)
+        set_button_icon(self.add_btn, "fa6s.plus", "on_accent")
         header_layout.addWidget(self.add_btn)
 
         self.pause_all_btn = QPushButton()
         self.pause_all_btn.setObjectName("quiet")
         self.pause_all_btn.clicked.connect(self._pause_all)
+        set_button_icon(self.pause_all_btn, "fa6s.pause", "subtle")
         header_layout.addWidget(self.pause_all_btn)
 
         self.resume_all_btn = QPushButton()
         self.resume_all_btn.setObjectName("quiet")
         self.resume_all_btn.clicked.connect(self._resume_all)
+        set_button_icon(self.resume_all_btn, "fa6s.play", "subtle")
         header_layout.addWidget(self.resume_all_btn)
 
         self.clear_btn = QPushButton()
         self.clear_btn.setObjectName("quiet")
         self.clear_btn.clicked.connect(self._clear_completed)
+        set_button_icon(self.clear_btn, "fa6s.broom", "subtle")
         header_layout.addWidget(self.clear_btn)
 
         header_layout.addStretch()
@@ -184,6 +189,7 @@ class MainWindow(QMainWindow):
         self.settings_btn = QPushButton()
         self.settings_btn.setObjectName("quiet")
         self.settings_btn.clicked.connect(self._open_settings)
+        set_button_icon(self.settings_btn, "fa6s.gear", "subtle")
         header_layout.addWidget(self.settings_btn)
 
         layout.addWidget(header)
@@ -199,7 +205,7 @@ class MainWindow(QMainWindow):
         # صف إضافة سريع: حقل الرابط + الجودة + الفريمات + زر الإضافة
         url_row = QHBoxLayout()
         url_row.setSpacing(SPACING["sm"])
-        self.url_edit = QLineEdit()
+        self.url_edit = IconLineEdit("fa6s.link", "muted")
         self.url_edit.setPlaceholderText(self.translator.tr("add.url_placeholder"))
         self.url_edit.returnPressed.connect(self._quick_add)
         url_row.addWidget(self.url_edit, stretch=1)
@@ -223,6 +229,7 @@ class MainWindow(QMainWindow):
         self.quick_add_btn = QPushButton()
         self.quick_add_btn.setObjectName("accent")
         self.quick_add_btn.clicked.connect(self._quick_add)
+        set_button_icon(self.quick_add_btn, "fa6s.plus", "on_accent")
         url_row.addWidget(self.quick_add_btn)
         body_layout.addLayout(url_row)
 
@@ -238,6 +245,7 @@ class MainWindow(QMainWindow):
         banner_layout.addWidget(self.ffmpeg_banner_label, 1)
         self.ffmpeg_banner_btn = QPushButton()
         self.ffmpeg_banner_btn.clicked.connect(self._install_ffmpeg)
+        set_button_icon(self.ffmpeg_banner_btn, "fa6s.download", "text")
         banner_layout.addWidget(self.ffmpeg_banner_btn)
         body_layout.addWidget(self.ffmpeg_banner)
         self.ffmpeg_banner.setVisible(not ffmpeg_available())
@@ -300,6 +308,7 @@ class MainWindow(QMainWindow):
         self.history_btn = QPushButton()
         self.history_btn.setObjectName("quiet")
         self.history_btn.clicked.connect(self._open_history)
+        set_button_icon(self.history_btn, "fa6s.clock-rotate-left", "subtle")
         status_row.addWidget(self.history_btn)
         layout.addWidget(footer)
 
@@ -338,7 +347,7 @@ class MainWindow(QMainWindow):
 
         tr = self.translator.tr
         self.setWindowTitle(tr("app.name"))
-        self.add_btn.setText(f"+ {tr('queue.add')}")
+        self.add_btn.setText(tr("queue.add"))
         self.pause_all_btn.setText(tr("queue.pause_all"))
         self.resume_all_btn.setText(tr("queue.resume_all"))
         self.clear_btn.setText(tr("queue.clear_completed"))

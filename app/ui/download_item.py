@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QStyle,
     QVBoxLayout,
     QWidget,
 )
@@ -15,6 +14,7 @@ from PySide6.QtWidgets import (
 from app.core.thumbnail_cache import ThumbnailCache
 from app.i18n.translator import Translator
 from app.models.download_task import DownloadTask, TaskState
+from app.ui import icons
 from app.ui.styles.tokens import SPACING, RADIUS, TYPOGRAPHY, STATE_COLORS, ICON_SIZE
 
 # تعيين توكن الحالة → اسم النبرة الذي يفهمه QSS [tone="..."]
@@ -91,42 +91,42 @@ class DownloadItem(QWidget):
         actions.setSpacing(SPACING["xs"])
 
         self.pause_btn = self._icon_button(
-            QStyle.StandardPixmap.SP_MediaPause,
+            "fa6s.pause",
             self.translator.tr("queue.pause"),
             self._on_pause_clicked,
         )
         actions.addWidget(self.pause_btn)
 
         self.retry_btn = self._icon_button(
-            QStyle.StandardPixmap.SP_BrowserReload,
+            "fa6s.arrow-rotate-right",
             self.translator.tr("queue.retry"),
             lambda: self.retry_clicked.emit(self.task.id),
         )
         actions.addWidget(self.retry_btn)
 
         self.cancel_btn = self._icon_button(
-            QStyle.StandardPixmap.SP_DialogCancelButton,
+            "fa6s.xmark",
             self.translator.tr("queue.cancel"),
             lambda: self.cancel_clicked.emit(self.task.id),
         )
         actions.addWidget(self.cancel_btn)
 
         self.open_file_btn = self._icon_button(
-            QStyle.StandardPixmap.SP_FileIcon,
+            "fa6s.file-lines",
             self.translator.tr("queue.open_file"),
             lambda: self.open_file_clicked.emit(self.task.id),
         )
         actions.addWidget(self.open_file_btn)
 
         self.open_folder_btn = self._icon_button(
-            QStyle.StandardPixmap.SP_DirOpenIcon,
+            "fa6s.folder-open",
             self.translator.tr("queue.open_folder"),
             lambda: self.open_folder_clicked.emit(self.task.id),
         )
         actions.addWidget(self.open_folder_btn)
 
         self.remove_btn = self._icon_button(
-            QStyle.StandardPixmap.SP_TrashIcon,
+            "fa6s.trash",
             self.translator.tr("queue.remove"),
             lambda: self.remove_clicked.emit(self.task.id),
         )
@@ -161,18 +161,17 @@ class DownloadItem(QWidget):
             self._apply_direction()
         super().changeEvent(event)
 
-    def _icon_button(self, pixmap: QStyle.StandardPixmap, tooltip: str, slot) -> QPushButton:
-        """زر أيقونة واضح مع تلميح واسم وصول - يستخدم توكنز التصميم."""
+    def _icon_button(self, name: str, tooltip: str, slot, role: str = "subtle") -> QPushButton:
+        """زر أيقونة واضح مع تلميح واسم وصول - يستعمل أيقونات QtAwesome."""
 
         btn = QPushButton()
-        btn.setIcon(self.style().standardIcon(pixmap))
-        btn.setIconSize(QSize(ICON_SIZE["md"], ICON_SIZE["md"]))
         btn.setFixedSize(26, 26)
         btn.setObjectName("iconButton")
         btn.setToolTip(tooltip)
         btn.setAccessibleName(tooltip)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.clicked.connect(slot)
+        icons.set_button_icon(btn, name, role, size=ICON_SIZE["md"])
         return btn
 
     # ------------------------------------------------------------------
@@ -239,7 +238,7 @@ class DownloadItem(QWidget):
                 task.eta or 0,
             )
             self.pause_btn.setIcon(
-                self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPause)
+                icons.icon("fa6s.pause", "subtle")
             )
             self.pause_btn.setToolTip(self.translator.tr("queue.pause"))
             self._show_actions(self.pause_btn, self.cancel_btn)
@@ -255,7 +254,7 @@ class DownloadItem(QWidget):
                 task.progress, 0, task.downloaded_bytes, task.total_bytes or 0
             )
             self.pause_btn.setIcon(
-                self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay)
+                icons.icon("fa6s.play", "subtle")
             )
             self.pause_btn.setToolTip(self.translator.tr("queue.resume"))
             self._show_actions(self.pause_btn, self.cancel_btn)

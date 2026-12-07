@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QPushButton,
     QTextEdit,
     QVBoxLayout,
@@ -28,8 +27,10 @@ from app.core.ytdlp_engine import YtDlpEngine
 from app.i18n.translator import Translator
 from app.models.download_task import DownloadTask, TaskState, VideoKind
 from app.ui.ffmpeg_install import FfmpegInstaller
+from app.ui.icons import set_button_icon
 from app.ui.quality_warning import quality_warning
 from app.ui.styles.tokens import SPACING, RADIUS, TYPOGRAPHY
+from app.ui.widgets.icon_line_edit import IconLineEdit
 from app.utils.ffmpeg import ffmpeg_available
 from app.utils.helpers import format_seconds
 from app.utils.timeutil import utcnow
@@ -128,6 +129,7 @@ class AddDialog(QDialog):
         self.analyze_btn = QPushButton(self.translator.tr("add.analyze"))
         self.analyze_btn.setObjectName("accent")
         self.analyze_btn.clicked.connect(self._analyze)
+        set_button_icon(self.analyze_btn, "fa6s.magnifying-glass", "on_accent")
         btn_row.addWidget(self.analyze_btn)
         btn_row.addStretch()
         layout.addLayout(btn_row)
@@ -177,6 +179,7 @@ class AddDialog(QDialog):
         ffmpeg_layout.addWidget(self.ffmpeg_warning, 1)
         self.install_ffmpeg_btn = QPushButton(self.translator.tr("ffmpeg.install"))
         self.install_ffmpeg_btn.clicked.connect(self._install_ffmpeg)
+        set_button_icon(self.install_ffmpeg_btn, "fa6s.download", "text")
         ffmpeg_layout.addWidget(self.install_ffmpeg_btn)
         opts_layout.addRow("", self.ffmpeg_row)
         self.ffmpeg_row.setVisible(not ffmpeg_available())
@@ -187,11 +190,14 @@ class AddDialog(QDialog):
         save_row = QHBoxLayout()
         save_row.setSpacing(SPACING["sm"])
         save_row.addWidget(self._label(self.translator.tr("add.save_dir")))
-        self.save_dir_edit = QLineEdit(self._default_save_dir)
+        self.save_dir_edit = IconLineEdit(
+            "fa6s.folder", "muted", self._default_save_dir
+        )
         self.save_dir_edit.setPlaceholderText("مجلد الحفظ...")
         save_row.addWidget(self.save_dir_edit)
         self.browse_btn = QPushButton(self.translator.tr("common.browse"))
         self.browse_btn.clicked.connect(self._browse_folder)
+        set_button_icon(self.browse_btn, "fa6s.folder-open", "text")
         save_row.addWidget(self.browse_btn)
         layout.addLayout(save_row)
 
@@ -202,8 +208,10 @@ class AddDialog(QDialog):
         ok_btn = buttons.button(QDialogButtonBox.StandardButton.Ok)
         ok_btn.setText(self.translator.tr("add.add"))
         ok_btn.setObjectName("accent")
+        set_button_icon(ok_btn, "fa6s.check", "on_accent")
         cancel_btn = buttons.button(QDialogButtonBox.StandardButton.Cancel)
         cancel_btn.setText(self.translator.tr("common.cancel"))
+        set_button_icon(cancel_btn, "fa6s.xmark", "text")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

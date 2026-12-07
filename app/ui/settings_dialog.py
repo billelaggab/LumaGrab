@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
-    QLineEdit,
     QPushButton,
     QSizePolicy,
     QSpinBox,
@@ -27,7 +26,9 @@ from PySide6.QtWidgets import (
 from app.config import normalize_quality
 from app.core.settings_manager import SettingsManager
 from app.i18n.translator import Translator
+from app.ui.icons import set_button_icon, set_tab_icon
 from app.ui.styles.tokens import SPACING, RADIUS, TYPOGRAPHY
+from app.ui.widgets.icon_line_edit import IconLineEdit
 
 
 class SettingsDialog(QDialog):
@@ -71,17 +72,20 @@ class SettingsDialog(QDialog):
         save_dir_row = QWidget()
         save_dir_layout = QHBoxLayout(save_dir_row)
         save_dir_layout.setContentsMargins(0, 0, 0, 0)
-        self.save_dir_edit = QLineEdit(self.settings.save_dir)
+        self.save_dir_edit = IconLineEdit("fa6s.folder", "muted", self.settings.save_dir)
         self.save_dir_edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self._constrain_field(self.save_dir_edit, 420)
         save_dir_layout.addWidget(self.save_dir_edit)
         self.save_dir_browse_btn = QPushButton(self.translator.tr("common.browse"))
         self.save_dir_browse_btn.clicked.connect(self._browse_save_dir)
+        set_button_icon(self.save_dir_browse_btn, "fa6s.folder-open", "text")
         save_dir_layout.addWidget(self.save_dir_browse_btn)
         save_dir_layout.addStretch()
         general_layout.addRow(self.translator.tr("settings.save_dir"), save_dir_row)
 
-        self.filename_edit = QLineEdit(self.settings.filename_template)
+        self.filename_edit = IconLineEdit(
+            "fa6s.file-lines", "muted", self.settings.filename_template
+        )
         self._constrain_field(self.filename_edit, 420)
         general_layout.addRow(
             self.translator.tr("settings.filename_template"), self.filename_edit
@@ -113,6 +117,7 @@ class SettingsDialog(QDialog):
         general_layout.addRow(self.translator.tr("settings.accent_color"), accent_row)
 
         tabs.addTab(general, self.translator.tr("settings.general"))
+        set_tab_icon(tabs, 0, "fa6s.palette", "subtle")
 
         # التبويب التحميل
         download = QWidget()
@@ -155,6 +160,7 @@ class SettingsDialog(QDialog):
         download_layout.addRow(self.translator.tr("add.container"), self.container_combo)
 
         tabs.addTab(download, self.translator.tr("settings.download"))
+        set_tab_icon(tabs, 1, "fa6s.download", "subtle")
 
         # التبويب السلوك
         behavior = QWidget()
@@ -179,6 +185,7 @@ class SettingsDialog(QDialog):
         behavior_layout.addRow(self.translator.tr("settings.shutdown_when_done"), self.shutdown_check)
 
         tabs.addTab(behavior, self.translator.tr("settings.behavior"))
+        set_tab_icon(tabs, 2, "fa6s.bolt", "subtle")
 
         layout.addWidget(tabs, stretch=1)
 
@@ -189,9 +196,11 @@ class SettingsDialog(QDialog):
         ok_btn = buttons.button(QDialogButtonBox.StandardButton.Ok)
         ok_btn.setText(self.translator.tr("common.ok"))
         ok_btn.setObjectName("accent")
+        set_button_icon(ok_btn, "fa6s.check", "on_accent")
         cancel_btn = buttons.button(QDialogButtonBox.StandardButton.Cancel)
         cancel_btn.setText(self.translator.tr("common.cancel"))
         cancel_btn.setObjectName("quiet")
+        set_button_icon(cancel_btn, "fa6s.xmark", "subtle")
         buttons.accepted.connect(self._save_and_accept)
         buttons.rejected.connect(self.reject)
         btn_row = QHBoxLayout()

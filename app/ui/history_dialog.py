@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import (
     QDialog,
+    QDialogButtonBox,
     QHBoxLayout,
-    QLineEdit,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
@@ -14,6 +14,9 @@ from PySide6.QtWidgets import (
 
 from app.core.history import HistoryDB
 from app.i18n.translator import Translator
+from app.ui.icons import set_button_icon
+from app.ui.styles.tokens import SPACING
+from app.ui.widgets.icon_line_edit import IconLineEdit
 from app.utils.helpers import format_bytes, format_seconds
 
 
@@ -40,13 +43,15 @@ class HistoryDialog(QDialog):
 
         # شريط البحث
         search_row = QHBoxLayout()
-        self.search_edit = QLineEdit()
+        search_row.setSpacing(SPACING["sm"])
+        self.search_edit = IconLineEdit("fa6s.magnifying-glass", "muted")
         self.search_edit.setPlaceholderText(self.translator.tr("history.search"))
         self.search_edit.textChanged.connect(self._load_history)
         search_row.addWidget(self.search_edit)
 
         self.clear_btn = QPushButton(self.translator.tr("history.clear"))
         self.clear_btn.clicked.connect(self._clear_history)
+        set_button_icon(self.clear_btn, "fa6s.trash", "text")
         search_row.addWidget(self.clear_btn)
         layout.addLayout(search_row)
 
@@ -71,6 +76,7 @@ class HistoryDialog(QDialog):
         btn_row.addStretch()
         close_btn = QPushButton(self.translator.tr("common.close"))
         close_btn.clicked.connect(self.accept)
+        set_button_icon(close_btn, "fa6s.xmark", "text")
         btn_row.addWidget(close_btn)
         layout.addLayout(btn_row)
 
