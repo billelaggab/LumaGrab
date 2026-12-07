@@ -27,6 +27,7 @@ from app.core.ytdlp_engine import YtDlpEngine
 from app.i18n.translator import Translator
 from app.models.download_task import DownloadTask, TaskState, VideoKind
 from app.ui.ffmpeg_install import FfmpegInstaller
+from app.ui.quality_warning import quality_warning
 from app.ui.styles.tokens import SPACING, RADIUS, TYPOGRAPHY
 from app.utils.ffmpeg import ffmpeg_available
 from app.utils.helpers import format_seconds
@@ -352,6 +353,8 @@ class AddDialog(QDialog):
                 continue
             quality = normalize_quality(self.quality_combo.currentText())
             kind = VideoKind.AUDIO if quality == "audio" else analysis.kind
+            fps = self.fps_combo.currentData()
+            warning = quality_warning(analysis, quality, fps, self.translator, kind)
             task = DownloadTask(
                 id=str(uuid.uuid4()),
                 url=analysis.url,
@@ -360,7 +363,8 @@ class AddDialog(QDialog):
                 kind=kind,
                 thumbnail_url=analysis.thumbnail_url,
                 quality=quality,
-                fps=self.fps_combo.currentData(),
+                fps=fps,
+                warning=warning,
                 container=self.container_combo.currentText().lower(),
                 audio_format=self.audio_combo.currentText().lower() if kind == VideoKind.AUDIO else None,
                 subtitles=["en"] if self.subtitles_check.isChecked() else [],

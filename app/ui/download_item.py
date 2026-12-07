@@ -213,7 +213,11 @@ class DownloadItem(QWidget):
         if kind_text == kind_key:  # مفتاح غير مترجم → نعرض القيمة الخام
             kind_text = task.kind.value
         # نعرض المنصة فقط في meta_label (الشاشة فوق الصورة تعرض النوع)
-        self.meta_label.setText(task.platform)
+        meta = task.platform
+        if task.warning:
+            meta = f"{meta}  ⚠ {task.warning}"
+        self.meta_label.setText(meta)
+        self.meta_label.setToolTip(task.warning or "")
         self.kind_badge.set_kind(task.kind, kind_text)
         # أثناء التحليل لا معنى لنوع المحتوى بعد → نُخفي الشارة
         self.kind_badge.setVisible(task.state != TaskState.ANALYZING)

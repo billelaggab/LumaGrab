@@ -30,6 +30,8 @@ class AnalysisResult:
     thumbnail_url: Optional[str] = None
     available_heights: Optional[list[int]] = None
     available_fps: Optional[list[int]] = None
+    # خريطة الدقة ← معدلات الإطارات المتاحة عندها (لرصد تعارض الجودة/FPS)
+    heights_fps: Optional[dict[int, list[int]]] = None
     is_playlist: bool = False
     playlist_count: Optional[int] = None
     entries: Optional[list[dict]] = None  # عناصر القائمة (مختصر)
@@ -40,6 +42,8 @@ class AnalysisResult:
             self.available_heights = []
         if self.available_fps is None:
             self.available_fps = []
+        if self.heights_fps is None:
+            self.heights_fps = {}
         if self.entries is None:
             self.entries = []
 

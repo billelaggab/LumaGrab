@@ -79,6 +79,7 @@ class YtDlpEngine(BaseEngine):
 
         heights: list[int] = []
         fps_values: list[int] = []
+        heights_fps: dict[int, list[int]] = {}
         for f in info.get("formats", []) or []:
             h = f.get("height")
             if h and h not in heights:
@@ -86,8 +87,15 @@ class YtDlpEngine(BaseEngine):
             fr = f.get("fps")
             if fr and fr not in fps_values:
                 fps_values.append(fr)
+            # خريطة دقة ← معدلات إطاراتها (تنسيقات الفيديو فقط)
+            if h and f.get("vcodec") not in (None, "none") and fr:
+                bucket = heights_fps.setdefault(int(h), [])
+                if int(fr) not in bucket:
+                    bucket.append(int(fr))
         heights.sort(reverse=True)
         fps_values.sort(reverse=True)
+        for bucket in heights_fps.values():
+            bucket.sort()
 
         thumbnail_url = info.get("thumbnail")
         duration = info.get("duration")
@@ -108,6 +116,7 @@ class YtDlpEngine(BaseEngine):
             thumbnail_url=thumbnail_url,
             available_heights=heights,
             available_fps=fps_values,
+            heights_fps=heights_fps,
             is_playlist=is_playlist,
             playlist_count=len(entries) if entries else None,
             entries=[

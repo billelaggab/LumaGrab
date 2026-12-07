@@ -39,6 +39,7 @@ from app.ui.download_item import DownloadItem
 from app.ui.ffmpeg_install import FfmpegInstaller
 from app.ui.history_dialog import HistoryDialog
 from app.ui.notification import NotificationManager
+from app.ui.quality_warning import quality_warning
 from app.ui.settings_dialog import SettingsDialog
 from app.ui.styles.tokens import SPACING, RADIUS, TYPOGRAPHY
 from app.ui.theme_manager import ThemeManager
@@ -528,6 +529,17 @@ class MainWindow(QMainWindow):
                     self.status_label.setText(result.error)
                     self.queue_manager.fail_analysis(task_id, result.error)
                     continue
+                # تنبيه: هل ستُحترم الجودة وFPS المطلوبين معاً؟
+                task = self.queue_manager.get_task(task_id)
+                warning = (
+                    quality_warning(
+                        result, task.quality, task.fps, self.translator, task.kind
+                    )
+                    if task
+                    else None
+                )
+                if warning:
+                    self.status_label.setText(warning)
                 self.queue_manager.complete_analysis(
                     task_id,
                     url=result.url,
@@ -535,6 +547,7 @@ class MainWindow(QMainWindow):
                     platform=result.platform,
                     kind=result.kind,
                     thumbnail_url=result.thumbnail_url,
+                    warning=warning,
                 )
                 continue
 
@@ -544,6 +557,11 @@ class MainWindow(QMainWindow):
             if result.error and not result.title:
                 self.status_label.setText(result.error)
                 continue
+            quality = normalize_quality(self.quality_combo.currentText())
+            fps = self.fps_combo.currentData()
+            warning = quality_warning(result, quality, fps, self.translator, result.kind)
+            if warning:
+                self.status_label.setText(warning)
             self.queue_manager.add_task(
                 DownloadTask(
                     id="",
@@ -552,8 +570,9 @@ class MainWindow(QMainWindow):
                     platform=result.platform,
                     kind=result.kind,
                     thumbnail_url=result.thumbnail_url,
-                    quality=normalize_quality(self.quality_combo.currentText()),
-                    fps=self.fps_combo.currentData(),
+                    quality=quality,
+                    fps=fps,
+                    warning=warning,
                     container=self.settings.default_container,
                     subtitles=list(self.settings.subtitle_langs)
                     if self.settings.download_subtitles

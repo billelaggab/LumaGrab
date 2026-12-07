@@ -85,6 +85,53 @@ def build_format(height: Optional[int], fps: Optional[int], container: str = "mp
     return "/".join(alternatives)
 
 
+def quality_mismatch(
+    available: Optional[dict[int, list[int]]],
+    height: Optional[int],
+    fps: Optional[int],
+) -> Optional[dict]:
+    """يفحص قبل التحميل: هل سيحترم التطبيق الجودة وFPS المطلوبين معاً؟
+
+    يُرجع ``None`` عند التوافق التام، أو قاموس وصف التعارض:
+    * ``{"kind": "fps", ...}`` — الدقة متوفرة لكن لا يوجد فيها FPS
+      ضمن الحد المطلوب (سيُحمَّل أعلى FPS متاح — تنبيه المستخدم).
+    * ``{"kind": "height", ...}`` — الدقة المطلوبة غير متوفرة
+      (سيُحمَّل أقرب ما يقل عنها).
+    * ``{"kind": "ignored", ...}`` — فلتر FPS مطلوب مع جودة Best
+      ولا يمكن تطبيقه (لا يوجد ارترس ارتفاع يُربط به).
+
+    ``available``: خريطة دقة ← معدلات الإطارات المتاحة عندها
+    (من ``AnalysisResult.heights_fps``).
+    """
+
+    # Best: لا يوجد ارترس ارتفاع → فلتر FPS يُتجاهل كلياً حفاظاً على الجودة.
+    if height is None:
+        if fps is not None:
+            return {"kind": "ignored", "fps": fps}
+        return None
+
+    if not available:
+        return None  # لا توجد بيانات تنسيقات → لا نعلم
+
+    fps_at_height = available.get(int(height))
+    if fps_at_height is None:
+        # الدقة المطلوبة غير متاحة تماماً → سننزل لأقرب ما يليها
+        lower = [h for h in available if h <= height]
+        actual = max(lower) if lower else None
+        return {"kind": "height", "requested": int(height), "actual": actual}
+
+    if fps is not None and not any(f <= fps for f in fps_at_height):
+        # الدقة صحيحة لكن لا يوجد فيها FPS ضمن الحد → نفضّل الجودة
+        return {
+            "kind": "fps",
+            "height": int(height),
+            "fps": int(fps),
+            "available": [int(f) for f in fps_at_height],
+        }
+
+    return None
+
+
 def build_single_format(
     height: Optional[int], fps: Optional[int], container: str = "mp4"
 ) -> str:

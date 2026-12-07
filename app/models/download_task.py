@@ -83,6 +83,7 @@ class DownloadTask:
     total_bytes: Optional[int] = None
     retry_count: int = 0
     error: Optional[str] = None
+    warning: Optional[str] = None  # تنبيه غير قاتل (مثال: FPS المطلوب غير متاح)
     output_path: Optional[str] = None
     playlist_id: Optional[str] = None
     playlist_index: Optional[int] = None
@@ -116,6 +117,7 @@ class DownloadTask:
             "total_bytes": self.total_bytes,
             "retry_count": self.retry_count,
             "error": self.error,
+            "warning": self.warning,
             "output_path": self.output_path,
             "playlist_id": self.playlist_id,
             "playlist_index": self.playlist_index,
@@ -151,6 +153,7 @@ class DownloadTask:
             total_bytes=data.get("total_bytes"),
             retry_count=data.get("retry_count", 0),
             error=data.get("error"),
+            warning=data.get("warning"),
             output_path=data.get("output_path"),
             playlist_id=data.get("playlist_id"),
             playlist_index=data.get("playlist_index"),

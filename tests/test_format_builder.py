@@ -1,16 +1,21 @@
 """اختبارات بناء تنسيق yt-dlp."""
 
+from pathlib import Path
+
 import pytest
 
-from app.core.engine import EngineHooks
+from app.core.engine import AnalysisResult, EngineHooks
 from app.core.format_builder import (
     build_format,
     build_outtmpl,
     build_single_format,
     build_ytdlp_opts,
+    quality_mismatch,
 )
+from app.i18n.translator import Translator
 from app.models.app_settings import AppSettings
 from app.models.download_task import DownloadTask, VideoKind
+from app.ui.quality_warning import quality_warning
 
 
 @pytest.mark.parametrize(
@@ -178,3 +183,121 @@ def test_build_outtmpl():
 def test_build_outtmpl_no_dir():
     result = build_outtmpl("{title}", "")
     assert result.startswith("%(title).150B.%(ext)s")
+
+
+# ---------------------------------------------------------------------------
+# فحص التعارض قبل التحميل: الجودة أولاً مع تنبيه عند تعذّر FPS
+# ---------------------------------------------------------------------------
+
+AVAIL = {1080: [60], 720: [30, 60], 480: [30], 144: [15, 30]}
+
+
+def test_mismatch_none_when_fps_available_at_height():
+    assert quality_mismatch({720: [30, 60]}, 720, 30) is None
+
+
+def test_mismatch_fps_unavailable_at_requested_height():
+    """25fps غير متاح عند 1080p (متوفر 60 فقط) → تنبيه مع بقاء الجودة."""
+
+    assert quality_mismatch(AVAIL, 1080, 25) == {
+        "kind": "fps",
+        "height": 1080,
+        "fps": 25,
+        "available": [60],
+    }
+
+
+def test_mismatch_lower_height_when_requested_missing():
+    assert quality_mismatch(AVAIL, 1440, None) == {
+        "kind": "height",
+        "requested": 1440,
+        "actual": 1080,
+    }
+
+
+def test_mismatch_no_format_at_or_below_requested():
+    assert quality_mismatch({2160: [60]}, 480, None) == {
+        "kind": "height",
+        "requested": 480,
+        "actual": None,
+    }
+
+
+def test_mismatch_best_ignores_fps_filter():
+    """Best لا ارترس ارتفاع له → فلتر FPS يُتجاهل ويُنبَّه المستخدم."""
+
+    assert quality_mismatch(AVAIL, None, 30) == {"kind": "ignored", "fps": 30}
+
+
+def test_mismatch_best_without_fps_is_ok():
+    assert quality_mismatch(AVAIL, None, None) is None
+
+
+def test_mismatch_original_fps_is_ok():
+    assert quality_mismatch(AVAIL, 1080, None) is None
+
+
+def test_mismatch_unknown_without_data():
+    """لا بيانات تنسيقات → لا نفترض تعارضًا."""
+
+    assert quality_mismatch({}, 1080, 30) is None
+    assert quality_mismatch(None, 1080, 30) is None
+
+
+# ---------------------------------------------------------------------------
+# نص التنبيه المترجم المعروض في الواجهة
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def translator():
+    return Translator(Path(__file__).resolve().parents[1] / "app" / "i18n")
+
+
+def _analysis(heights_fps=AVAIL) -> AnalysisResult:
+    return AnalysisResult(
+        url="https://example.com/v",
+        title="Sample",
+        platform="YouTube",
+        kind=VideoKind.VIDEO,
+        heights_fps=heights_fps,
+    )
+
+
+def test_quality_warning_fps_message(translator):
+    w = quality_warning(_analysis(), "1080p", 25, translator, VideoKind.VIDEO)
+    assert w is not None
+    assert "25fps" in w and "1080p" in w
+
+
+def test_quality_warning_height_message(translator):
+    w = quality_warning(_analysis(), "4K", None, translator, VideoKind.VIDEO)
+    assert w is not None
+    assert "2160p" in w and "1080p" in w
+
+
+def test_quality_warning_none_when_compatible(translator):
+    assert quality_warning(_analysis(), "720p", 30, translator, VideoKind.VIDEO) is None
+    assert quality_warning(_analysis(), "1080p", None, translator, VideoKind.VIDEO) is None
+
+
+def test_quality_warning_skips_audio_only(translator):
+    """الصوت فقط: فلتر FPS بلا معنى → لا تنبيه."""
+
+    assert quality_warning(_analysis(), "audio", 30, translator, VideoKind.AUDIO) is None
+
+
+def test_quality_warning_best_with_fps_warns(translator):
+    w = quality_warning(_analysis(), "best", 30, translator, VideoKind.VIDEO)
+    assert w is not None
+    assert "30" in w
+
+
+def test_quality_warning_without_analysis_is_none(translator):
+    assert quality_warning(None, "1080p", 30, translator) is None
+
+
+def test_task_warning_roundtrip():
+    task = _task(warning="تنبيه تجريبي")
+    restored = DownloadTask.from_dict(task.to_dict())
+    assert restored.warning == "تنبيه تجريبي"
