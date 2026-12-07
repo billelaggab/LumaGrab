@@ -13,6 +13,7 @@ from app.core.engine import (
     DownloadResult,
     EngineHooks,
 )
+from app.core.playlist import entry_thumbnail, entry_url, is_playlist_url
 from app.core.progress_tracker import ProgressTracker
 from app.models.app_settings import AppSettings
 from app.models.download_task import (
@@ -50,10 +51,13 @@ class YtDlpEngine(BaseEngine):
         """تحليل الرابط واستخراج الميتاداتا."""
 
         self._cancel_flag.clear()
+        # قوائم التشغيل تُحلَّل مسطّحاً (extract_flat): بيانات الفيديوهات
+        # كلها دون تنزيل ميتاداتا كل حلقة — فارق عملي: 3 ثوانٍ بدل دقيقتين.
+        flat = is_playlist_url(opts.url) or opts.extract_flat_playlist
         ydl_opts = {
             "quiet": True,
             "no_warnings": True,
-            "extract_flat": "in_playlist" if opts.extract_flat_playlist else False,
+            "extract_flat": "in_playlist" if flat else False,
             "writethumbnail": False,
         }
 
@@ -74,7 +78,9 @@ class YtDlpEngine(BaseEngine):
     def _info_to_analysis(self, info: dict, opts) -> AnalysisResult:
         """تحويل معلومات yt-dlp إلى AnalysisResult."""
 
-        entries = info.get("entries") or []
+        raw_entries = info.get("entries") or []
+        # قد تكون العناصر مُولِّدة (LazyList/Generator) → نحوّلها إلى قائمة
+        entries = list(raw_entries)
         is_playlist = info.get("_type") == "playlist" or len(entries) > 1
 
         heights: list[int] = []
@@ -117,16 +123,20 @@ class YtDlpEngine(BaseEngine):
             available_heights=heights,
             available_fps=fps_values,
             heights_fps=heights_fps,
+            playlist_id=(
+                info.get("id") if info.get("_type") == "playlist" else None
+            ),
             is_playlist=is_playlist,
             playlist_count=len(entries) if entries else None,
             entries=[
                 {
                     "title": e.get("title", ""),
                     "id": e.get("id", ""),
-                    "url": e.get("url", ""),
-                    "thumbnail": e.get("thumbnail"),
+                    "url": entry_url(e),
+                    "thumbnail": entry_thumbnail(e),
                 }
                 for e in entries
+                if isinstance(e, dict)
             ],
         )
 

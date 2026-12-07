@@ -296,6 +296,20 @@ QLabel#thumb {
     border-radius: {{radius_md}}px;
 }
 
+/* ──────────────────────────────────────────────
+   Playlist header card (#playlistHeader)
+   ────────────────────────────────────────────── */
+QWidget#playlistHeader {
+    background: {{surface}};
+    border: 1px solid {{border_subtle}};
+    border-radius: {{radius_lg}}px;
+    min-height: 80px;
+}
+
+QWidget#playlistHeader:hover {
+    border-color: {{border}};
+}
+
 /* Kind badge (Video / Reel / Audio pill) */
 QLabel#kindBadge {
     background: {{surface_hover}};

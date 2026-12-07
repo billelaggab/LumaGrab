@@ -107,6 +107,18 @@
     "many": "{n} عنصرًا",
     "other": "{n} عنصر"
   },
+  "playlist.items": {
+    "zero": "قائمة فارغة",
+    "one": "فيديو واحد",
+    "two": "فيديوان",
+    "few": "{n} فيديوهات",
+    "many": "{n} فيديو",
+    "other": "{n} فيديو"
+  },
+  "playlist.progress": "اكتمل {done}/{total}",
+  "playlist.failed": "فشل {n}",
+  "playlist.collapse": "طي القائمة",
+  "playlist.expand": "فتح القائمة",
   "state.queued": "في الانتظار",
   "state.analyzing": "جارٍ التحليل",
   "state.downloading": "جارٍ التحميل",

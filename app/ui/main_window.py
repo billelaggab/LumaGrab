@@ -27,6 +27,7 @@ from app.config import normalize_quality
 from app.core.clipboard import ClipboardMonitor
 from app.core.engine import AnalysisResult
 from app.core.history import HistoryDB
+from app.core.playlist import expand_playlist_tasks
 from app.core.queue_manager import QueueManager
 from app.core.settings_manager import SettingsManager
 from app.core.thumbnail_cache import ThumbnailCache
@@ -39,6 +40,7 @@ from app.ui.download_item import DownloadItem
 from app.ui.ffmpeg_install import FfmpegInstaller
 from app.ui.history_dialog import HistoryDialog
 from app.ui.notification import NotificationManager
+from app.ui.playlist_header import PlaylistHeader
 from app.ui.quality_warning import quality_warning
 from app.ui.settings_dialog import SettingsDialog
 from app.ui.styles.tokens import SPACING, RADIUS, TYPOGRAPHY
@@ -76,6 +78,12 @@ class MainWindow(QMainWindow):
         self.cache = ThumbnailCache()
         self.task_widgets: dict[str, QListWidgetItem] = {}
         self.item_widgets: dict[str, DownloadItem] = {}
+        # بطاقات قوائم التشغيل: المعرّف ← صف القائمة/ودجت الرأس وأبناؤها
+        self.playlist_headers: dict[str, QListWidgetItem] = {}
+        self.playlist_widgets: dict[str, PlaylistHeader] = {}
+        self.playlist_children: dict[str, list[str]] = {}
+        self._task_playlist: dict[str, str] = {}  # مهمة ← قائمة التشغيل
+        self._playlist_expanded: dict[str, bool] = {}
         self._analyze_threads: list[AnalyzeThread] = []
         self._notified_completed: set[str] = set()
         self._force_quit = False
@@ -352,6 +360,8 @@ class MainWindow(QMainWindow):
         # تحديث نصوص العناصر الموجودة عند تغيير اللغة
         for widget in self.item_widgets.values():
             widget.refresh()
+        for playlist_id in list(self.playlist_widgets):
+            self._refresh_playlist_header(playlist_id)
         tray = getattr(self, "_tray", None)
         if tray is not None:
             tray.retranslate()
@@ -529,6 +539,10 @@ class MainWindow(QMainWindow):
                     self.status_label.setText(result.error)
                     self.queue_manager.fail_analysis(task_id, result.error)
                     continue
+                # قائمة تشغيل: نُوسّعها إلى مهمة لكل فيديو + بطاقة قابلة للطي
+                if result.is_playlist and result.entries:
+                    self._expand_playlist(result, task_id)
+                    continue
                 # تنبيه: هل ستُحترم الجودة وFPS المطلوبين معاً؟
                 task = self.queue_manager.get_task(task_id)
                 warning = (
@@ -559,6 +573,20 @@ class MainWindow(QMainWindow):
                 continue
             quality = normalize_quality(self.quality_combo.currentText())
             fps = self.fps_combo.currentData()
+            if result.is_playlist and result.entries:
+                self.queue_manager.add_tasks(
+                    expand_playlist_tasks(
+                        result,
+                        quality=quality,
+                        fps=fps,
+                        container=self.settings.default_container,
+                        save_dir=self.settings.save_dir,
+                        subtitles=list(self.settings.subtitle_langs)
+                        if self.settings.download_subtitles
+                        else [],
+                    )
+                )
+                continue
             warning = quality_warning(result, quality, fps, self.translator, result.kind)
             if warning:
                 self.status_label.setText(warning)
@@ -581,6 +609,168 @@ class MainWindow(QMainWindow):
                     state=TaskState.QUEUED,
                 )
             )
+
+    # ------------------------------------------------------------------
+    # قوائم التشغيل: التوسعة وبطاقة الرأس القابلة للطي
+    # ------------------------------------------------------------------
+    def _expand_playlist(self, result: AnalysisResult, placeholder_id: str) -> None:
+        """يستبدل بطاقة التحليل الفورية بمهمة تحميل واحدة لكل فيديو في القائمة،
+        تعلوها بطاقة قائمة قابلة للطي (فسيفساء صور + عدّاد + تقدم إجمالي)."""
+
+        placeholder = self.queue_manager.get_task(placeholder_id)
+        if placeholder is None:
+            return
+
+        tasks = expand_playlist_tasks(
+            result,
+            quality=placeholder.quality,
+            fps=placeholder.fps,
+            container=placeholder.container,
+            save_dir=placeholder.save_dir,
+            subtitles=placeholder.subtitles,
+            audio_format=placeholder.audio_format,
+        )
+        if not tasks:
+            # لا عناصر قابلة للتوسعة: نتعامل مع النتيجة كرابط عادي
+            self.queue_manager.complete_analysis(
+                placeholder_id,
+                url=result.url,
+                title=result.title or result.url,
+                platform=result.platform,
+                kind=result.kind,
+                thumbnail_url=result.thumbnail_url,
+            )
+            return
+
+        li = self.task_widgets.get(placeholder_id)
+        row = self.list_widget.row(li) if li is not None else self.list_widget.count()
+
+        # 1) بطاقة القائمة في موضع البطاقة الفورية (الأبناء يُدرجون بعدها تباعاً)
+        self._create_playlist_header(tasks, row)
+        # 2) مهمة لكل فيديو
+        self.queue_manager.add_tasks(tasks)
+        # 3) إخفاء بطاقة التحليل القديمة الآن صار لها بديل
+        self.queue_manager.remove_task(placeholder_id)
+
+    def _create_playlist_header(
+        self, tasks: list[DownloadTask], row: int
+    ) -> None:
+        """ينشئ صف بطاقة قائمة التشغيل عند الصف المحدد ويملأ فسيفساء صورها."""
+
+        first = tasks[0]
+        pid = first.playlist_id
+        if not pid or pid in self.playlist_widgets:
+            return
+
+        header = PlaylistHeader(
+            pid,
+            first.playlist_title or first.title or pid,
+            self.translator,
+            self.cache,
+        )
+        header.toggle_requested.connect(self._on_playlist_toggle)
+        for t in tasks[:4]:
+            header.add_thumbnail(t.thumbnail_url)
+        header.set_state(
+            total=len(tasks),
+            done=0,
+            failed=0,
+            percent=0.0,
+            expanded=self._playlist_expanded.get(pid, True),
+        )
+
+        list_item = QListWidgetItem()
+        list_item.setSizeHint(header.sizeHint())
+        if row < 0:
+            row = self.list_widget.count()
+        self.list_widget.insertItem(row, list_item)
+        self.list_widget.setItemWidget(list_item, header)
+
+        self.playlist_headers[pid] = list_item
+        self.playlist_widgets[pid] = header
+        self.playlist_children[pid] = []
+        self._playlist_expanded.setdefault(pid, True)
+
+    def _ensure_playlist_header(self, task: DownloadTask) -> None:
+        """يضمن وجود بطاقة قائمة لمهمة فرعية (مثلاً بعد استعادة الطابور)."""
+
+        pid = task.playlist_id
+        if not pid or pid in self.playlist_widgets:
+            return
+        self._create_playlist_header([task], self.list_widget.count())
+
+    def _playlist_child_row(self, playlist_id: str) -> int:
+        """الصف الذي يُدرج عنده الطفل التالي: أسفل بطاقة القائمة وأبنائها."""
+
+        list_item = self.playlist_headers.get(playlist_id)
+        if list_item is None:
+            return self.list_widget.count()
+        row = self.list_widget.row(list_item)
+        if row < 0:
+            return self.list_widget.count()
+        for child_id in self.playlist_children.get(playlist_id, []):
+            child_item = self.task_widgets.get(child_id)
+            if child_item is None:
+                continue
+            child_row = self.list_widget.row(child_item)
+            if child_row > row:
+                row = child_row
+        return row + 1
+
+    def _refresh_playlist_header(self, playlist_id: str) -> None:
+        """يحدّث العدّاد والتقدم الإجمالي لبطاقة القائمة (أو يزيلها إن خلا)."""
+
+        header = self.playlist_widgets.get(playlist_id)
+        if header is None:
+            return
+        children = [
+            t
+            for cid in self.playlist_children.get(playlist_id, [])
+            if (t := self.queue_manager.get_task(cid)) is not None
+        ]
+        if not children:
+            self._remove_playlist_header(playlist_id)
+            return
+        total = len(children)
+        done = sum(1 for t in children if t.state == TaskState.COMPLETED)
+        failed = sum(1 for t in children if t.state == TaskState.FAILED)
+        # المكتمل يُحتسب 100% مهما كان محفوظاً في حقل التقدم
+        percent = sum(
+            100.0 if t.state == TaskState.COMPLETED else float(t.progress)
+            for t in children
+        ) / total
+        header.set_state(
+            total=total,
+            done=done,
+            failed=failed,
+            percent=percent,
+            expanded=self._playlist_expanded.get(playlist_id, True),
+        )
+
+    def _remove_playlist_header(self, playlist_id: str) -> None:
+        """يزيل صف بطاقة القائمة وكل حالاتها المرتبطة."""
+
+        list_item = self.playlist_headers.pop(playlist_id, None)
+        self.playlist_widgets.pop(playlist_id, None)
+        self.playlist_children.pop(playlist_id, None)
+        self._playlist_expanded.pop(playlist_id, None)
+        if list_item is None:
+            return
+        self.list_widget.removeItemWidget(list_item)
+        row = self.list_widget.row(list_item)
+        if row >= 0:
+            self.list_widget.takeItem(row)
+
+    def _on_playlist_toggle(self, playlist_id: str) -> None:
+        """طيّ أبناء القائمة أو كشفها عند النقر على زر الرأس."""
+
+        expanded = not self._playlist_expanded.get(playlist_id, True)
+        self._playlist_expanded[playlist_id] = expanded
+        for child_id in self.playlist_children.get(playlist_id, []):
+            child_item = self.task_widgets.get(child_id)
+            if child_item is not None:
+                child_item.setHidden(not expanded)
+        self._refresh_playlist_header(playlist_id)
 
     def _open_settings(self) -> None:
         dlg = SettingsDialog(self.settings_manager, self.translator, self)
@@ -640,11 +830,32 @@ class MainWindow(QMainWindow):
 
         list_item = QListWidgetItem()
         list_item.setSizeHint(item_widget.sizeHint())
-        self.list_widget.addItem(list_item)
+
+        # طفل قائمة تشغيل: يُدرج تحت بطاقة رأس قابلة للطي (نشئها إن لزم)
+        if task.playlist_id:
+            self._ensure_playlist_header(task)
+            row = self._playlist_child_row(task.playlist_id)
+        else:
+            row = self.list_widget.count()
+
+        self.list_widget.insertItem(row, list_item)
         self.list_widget.setItemWidget(list_item, item_widget)
 
         self.task_widgets[task_id] = list_item
         self.item_widgets[task_id] = item_widget
+
+        if task.playlist_id:
+            pid = task.playlist_id
+            self._task_playlist[task_id] = pid
+            self.playlist_children.setdefault(pid, []).append(task_id)
+            header = self.playlist_widgets.get(pid)
+            if header is not None:
+                header.add_thumbnail(task.thumbnail_url)
+                # بطاقة مطوية: الأطفال الجدد يبقون مخفيين
+                if not self._playlist_expanded.get(pid, True):
+                    list_item.setHidden(True)
+            self._refresh_playlist_header(pid)
+
         self._sync_empty_state()
         self._update_status()
 
@@ -658,6 +869,18 @@ class MainWindow(QMainWindow):
                 self.list_widget.takeItem(row)
         self.item_widgets.pop(task_id, None)
         self._notified_completed.discard(task_id)
+
+        # أخيراً: تحديث/إزالة بطاقة قائمة التشغيل إن كانت المهمة فرداً منها
+        pid = self._task_playlist.pop(task_id, None)
+        if pid:
+            children = self.playlist_children.get(pid)
+            if children and task_id in children:
+                children.remove(task_id)
+            if children:
+                self._refresh_playlist_header(pid)
+            else:
+                self._remove_playlist_header(pid)
+
         self._sync_empty_state()
         self._update_status()
 
@@ -665,6 +888,11 @@ class MainWindow(QMainWindow):
         widget = self.item_widgets.get(task_id)
         if widget is not None:
             widget.refresh()
+
+        # بطاقة قائمة التشغيل: تحديث العدّاد والتقدم الإجمالي
+        pid = self._task_playlist.get(task_id)
+        if pid:
+            self._refresh_playlist_header(pid)
 
         # إشعار مرة واحدة عند اكتمال كل مهمة
         task = self.queue_manager.get_task(task_id)

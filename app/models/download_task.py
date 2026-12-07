@@ -87,6 +87,7 @@ class DownloadTask:
     output_path: Optional[str] = None
     playlist_id: Optional[str] = None
     playlist_index: Optional[int] = None
+    playlist_title: Optional[str] = None  # عنوان قائمة التشغيل الأم
     created_at: datetime = field(default_factory=utcnow)
     updated_at: datetime = field(default_factory=utcnow)
 
@@ -121,6 +122,7 @@ class DownloadTask:
             "output_path": self.output_path,
             "playlist_id": self.playlist_id,
             "playlist_index": self.playlist_index,
+            "playlist_title": self.playlist_title,
             "created_at": self.created_at.isoformat(),
             "updated_at": self.updated_at.isoformat(),
         }
@@ -157,6 +159,7 @@ class DownloadTask:
             output_path=data.get("output_path"),
             playlist_id=data.get("playlist_id"),
             playlist_index=data.get("playlist_index"),
+            playlist_title=data.get("playlist_title"),
             created_at=datetime.fromisoformat(data["created_at"]),
             updated_at=datetime.fromisoformat(data["updated_at"]),
         )

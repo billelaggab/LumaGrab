@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from app.config import normalize_quality
 from app.core.engine import AnalysisResult
+from app.core.playlist import expand_playlist_tasks
 from app.core.ytdlp_engine import YtDlpEngine
 from app.i18n.translator import Translator
 from app.models.download_task import DownloadTask, TaskState, VideoKind
@@ -354,6 +355,30 @@ class AddDialog(QDialog):
             quality = normalize_quality(self.quality_combo.currentText())
             kind = VideoKind.AUDIO if quality == "audio" else analysis.kind
             fps = self.fps_combo.currentData()
+            container = self.container_combo.currentText().lower()
+            save_dir = self.save_dir_edit.text().strip()
+            subtitles = ["en"] if self.subtitles_check.isChecked() else []
+            audio_format = (
+                self.audio_combo.currentText().lower()
+                if kind == VideoKind.AUDIO
+                else None
+            )
+
+            # قائمة تشغيل: مهمة واحدة لكل فيديو (يُجمَّعها رأس قابل للطي)
+            if analysis.is_playlist and analysis.entries:
+                tasks.extend(
+                    expand_playlist_tasks(
+                        analysis,
+                        quality=quality,
+                        fps=fps,
+                        container=container,
+                        save_dir=save_dir,
+                        subtitles=subtitles,
+                        audio_format=audio_format,
+                    )
+                )
+                continue
+
             warning = quality_warning(analysis, quality, fps, self.translator, kind)
             task = DownloadTask(
                 id=str(uuid.uuid4()),
@@ -365,10 +390,10 @@ class AddDialog(QDialog):
                 quality=quality,
                 fps=fps,
                 warning=warning,
-                container=self.container_combo.currentText().lower(),
-                audio_format=self.audio_combo.currentText().lower() if kind == VideoKind.AUDIO else None,
-                subtitles=["en"] if self.subtitles_check.isChecked() else [],
-                save_dir=self.save_dir_edit.text().strip(),
+                container=container,
+                audio_format=audio_format,
+                subtitles=subtitles,
+                save_dir=save_dir,
                 state=TaskState.QUEUED,
                 created_at=utcnow(),
                 updated_at=utcnow(),

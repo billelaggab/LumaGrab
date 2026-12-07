@@ -32,6 +32,8 @@ class AnalysisResult:
     available_fps: Optional[list[int]] = None
     # خريطة الدقة ← معدلات الإطارات المتاحة عندها (لرصد تعارض الجودة/FPS)
     heights_fps: Optional[dict[int, list[int]]] = None
+    # معرّف قائمة التشغيل حين يكون الرابط قائمة (لربط المهام الفرعية)
+    playlist_id: Optional[str] = None
     is_playlist: bool = False
     playlist_count: Optional[int] = None
     entries: Optional[list[dict]] = None  # عناصر القائمة (مختصر)

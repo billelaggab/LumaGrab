@@ -107,6 +107,18 @@
     "many": "{n} items",
     "other": "{n} items"
   },
+  "playlist.items": {
+    "zero": "Empty playlist",
+    "one": "1 video",
+    "two": "2 videos",
+    "few": "{n} videos",
+    "many": "{n} videos",
+    "other": "{n} videos"
+  },
+  "playlist.progress": "{done}/{total} done",
+  "playlist.failed": "{n} failed",
+  "playlist.collapse": "Collapse playlist",
+  "playlist.expand": "Expand playlist",
   "state.queued": "Queued",
   "state.analyzing": "Analyzing",
   "state.downloading": "Downloading",
