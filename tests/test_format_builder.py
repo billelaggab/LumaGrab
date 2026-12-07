@@ -27,11 +27,20 @@ from app.models.download_task import DownloadTask, VideoKind
             30,
             "mp4",
             "bv*[height<=720][fps<=30][ext=mp4]+ba[ext=m4a]"
-            "/bv*[height<=720][fps<=30]+ba/b[height<=720][fps<=30]",
+            "/bv*[height<=720][fps<=30]+ba"
+            "/bv*[height<=720][ext=mp4]+ba[ext=m4a]"
+            "/bv*[height<=720]+ba"
+            "/b[height<=720][fps<=30]"
+            "/b[height<=720]",
         ),
         (None, None, "mp4", "bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b"),
-        (2160, 60, "mp4", "bv*[height<=2160][fps<=60][ext=mp4]+ba[ext=m4a]"
-                          "/bv*[height<=2160][fps<=60]+ba/b[height<=2160][fps<=60]"),
+        (2160, 60, "mp4",
+            "bv*[height<=2160][fps<=60][ext=mp4]+ba[ext=m4a]"
+            "/bv*[height<=2160][fps<=60]+ba"
+            "/bv*[height<=2160][ext=mp4]+ba[ext=m4a]"
+            "/bv*[height<=2160]+ba"
+            "/b[height<=2160][fps<=60]"
+            "/b[height<=2160]"),
         (1080, None, "mkv", "bv*[height<=1080]+ba/b[height<=1080]"),
     ],
 )
@@ -43,7 +52,15 @@ def test_build_format(height, fps, container, expected):
     "height,fps,container,expected",
     [
         (1080, None, "mp4", "b[height<=1080][ext=mp4]/b[height<=1080]"),
-        (720, 30, "mp4", "b[height<=720][fps<=30][ext=mp4]/b[height<=720][fps<=30]"),
+        (
+            720,
+            30,
+            "mp4",
+            "b[height<=720][fps<=30][ext=mp4]"
+            "/b[height<=720][fps<=30]"
+            "/b[height<=720][ext=mp4]"
+            "/b[height<=720]",
+        ),
         (1080, None, "mkv", "b[height<=1080]"),
         (None, None, "mp4", "b[ext=mp4]/b"),
     ],

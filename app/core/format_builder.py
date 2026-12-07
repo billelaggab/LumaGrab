@@ -33,22 +33,57 @@ def _filters(height: Optional[int], fps: Optional[int]) -> str:
     return "".join(parts)
 
 
+def _filters_height_only(height: Optional[int]) -> str:
+    """مرشحات الارتفاع فقط (بدون FPS)."""
+
+    if height is not None:
+        return f"[height<={height}]"
+    return ""
+
+
 def build_format(height: Optional[int], fps: Optional[int], container: str = "mp4") -> str:
     """بناء سلسلة `format` لـ yt-dlp.
 
     يفضّل أفضل فيديو + أفضل صوت ثم يدمجهما (يتطلب ffmpeg)، مع fallbacks
-    متدرجة تبدأ بالصيغ المتوافقة مع الحاوية المختارة.
+    متدرجة:
+    1. مطابقة دقيقة للارتفاع + FPS + الحاوية
+    2. مطابقة دقيقة للارتفاع + FPS (أي حاوية)
+    3. مطابقة للارتفاع فقط + الحاوية (بدون قيود FPS) — يضمن عدم تقييد الجودة بـ FPS
+    4. مطابقة للارتفاع فقط (أي حاوية، بدون قيود FPS)
+    5. ملف واحد مع فلتر الارتفاع
     """
 
-    filters = _filters(height, fps)
-    merged = f"bv*{filters}+ba"
+    filters_full = _filters(height, fps)
+    filters_height_only = _filters_height_only(height)
+    is_mp4 = (container or "").strip().lower() == "mp4"
 
-    if (container or "").strip().lower() == "mp4":
-        # مسارات mp4/m4a تُدمج مباشرة دون تحويل غير متوقع إلى mkv.
-        merged = f"bv*{filters}[ext=mp4]+ba[ext=m4a]/{merged}"
+    # Build alternatives in priority order
+    alternatives: list[str] = []
 
-    # آخر بديل: ملف واحد (فيديو+صوت) عند تعذّر الدمج.
-    return f"{merged}/b{filters}"
+    if height is not None and fps is not None:
+        # 1. Exact match: height + FPS + container (if mp4)
+        if is_mp4:
+            alternatives.append(f"bv*{filters_full}[ext=mp4]+ba[ext=m4a]")
+        alternatives.append(f"bv*{filters_full}+ba")
+
+        # 2. Height only (no FPS filter) + container (if mp4)
+        if is_mp4:
+            alternatives.append(f"bv*{filters_height_only}[ext=mp4]+ba[ext=m4a]")
+        alternatives.append(f"bv*{filters_height_only}+ba")
+    else:
+        # No FPS filter requested, or no height filter (best quality)
+        if is_mp4:
+            alternatives.append(f"bv*{filters_full}[ext=mp4]+ba[ext=m4a]")
+        alternatives.append(f"bv*{filters_full}+ba")
+
+    # 3. Single file fallback with height filter (and FPS if specified)
+    alternatives.append(f"b{filters_full}")
+
+    # 4. Single file fallback with height only (no FPS)
+    if height is not None and fps is not None:
+        alternatives.append(f"b{filters_height_only}")
+
+    return "/".join(alternatives)
 
 
 def build_single_format(
@@ -58,12 +93,32 @@ def build_single_format(
 
     الدمج بين مسار فيديو ومسار صوت يتطلب ffmpeg، لذا نختار أفضل ملف
     واحد متاح يحتوي على الصوت والصورة معاً.
+    مع fallbacks لتجنب تقييد الجودة بـ FPS.
     """
 
-    filters = _filters(height, fps)
-    if (container or "").strip().lower() == "mp4":
-        return f"b{filters}[ext=mp4]/b{filters}"
-    return f"b{filters}"
+    filters_full = _filters(height, fps)
+    filters_height_only = _filters_height_only(height)
+    is_mp4 = (container or "").strip().lower() == "mp4"
+
+    alternatives: list[str] = []
+
+    if height is not None and fps is not None:
+        # 1. Exact match: height + FPS + container (if mp4)
+        if is_mp4:
+            alternatives.append(f"b{filters_full}[ext=mp4]")
+        alternatives.append(f"b{filters_full}")
+
+        # 2. Height only (no FPS filter) + container (if mp4)
+        if is_mp4:
+            alternatives.append(f"b{filters_height_only}[ext=mp4]")
+        alternatives.append(f"b{filters_height_only}")
+    else:
+        # No FPS filter requested, or no height filter (best quality)
+        if is_mp4:
+            alternatives.append(f"b{filters_full}[ext=mp4]")
+        alternatives.append(f"b{filters_full}")
+
+    return "/".join(alternatives)
 
 
 def build_outtmpl(template: str, save_dir: str) -> str:
