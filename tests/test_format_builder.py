@@ -25,42 +25,60 @@ from app.ui.quality_warning import quality_warning
             1080,
             None,
             "mp4",
-            "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]",
+            # تفضيل H.264 مشروط بالارتفاع المطلوب بالضبط (لا يُنزل الدقة)
+            "bv*[height<=1080][height>=1080][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
+            "/bv*[height<=1080][ext=mp4]+ba[ext=m4a]"
+            "/bv*[height<=1080]+ba"
+            "/b[height<=1080][height>=1080][ext=mp4][vcodec^=avc]"
+            "/b[height<=1080]",
         ),
         (
             720,
             30,
             "mp4",
-            # 1) FPS عند الارتفاع المطلوب بالضبط فقط
-            "bv*[height<=720][height>=720][fps<=30][ext=mp4]+ba[ext=m4a]"
+            # 1) FPS عند الارتفاع المطلوب بالضبط فقط (مع تفضيل H.264)
+            "bv*[height<=720][height>=720][fps<=30][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
+            "/bv*[height<=720][height>=720][fps<=30][ext=mp4]+ba[ext=m4a]"
             "/bv*[height<=720][height>=720][fps<=30]+ba"
-            # 2) الجودة أولاً بأي FPS
+            # 2) الجودة أولاً بأي FPS — بديل H.264 عند الارتفاع نفسه
+            "/bv*[height<=720][height>=720][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
             "/bv*[height<=720][ext=mp4]+ba[ext=m4a]"
             "/bv*[height<=720]+ba"
             # 3) ملف واحد بنفس الترتيب
+            "/b[height<=720][height>=720][fps<=30][ext=mp4][vcodec^=avc]"
             "/b[height<=720][height>=720][fps<=30]"
+            "/b[height<=720][height>=720][ext=mp4][vcodec^=avc]"
             "/b[height<=720]",
         ),
         (None, None, "mp4", "bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b"),
-        # Best: لا يوجد ارترس لفلتر FPS => يُتجاهل حفاظاً على أعلى جودة
+        # Best: لا يوجد ارترس ارتفاع => لا فلتر FPS ولا فلتر كودك
+        # (فلتر كودك بلا ارترس قد يُسقط الدقة من 4K إلى 1080p)
         (None, 30, "mp4", "bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b"),
         (2160, 60, "mp4",
-            "bv*[height<=2160][height>=2160][fps<=60][ext=mp4]+ba[ext=m4a]"
+            "bv*[height<=2160][height>=2160][fps<=60][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
+            "/bv*[height<=2160][height>=2160][fps<=60][ext=mp4]+ba[ext=m4a]"
             "/bv*[height<=2160][height>=2160][fps<=60]+ba"
+            "/bv*[height<=2160][height>=2160][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
             "/bv*[height<=2160][ext=mp4]+ba[ext=m4a]"
             "/bv*[height<=2160]+ba"
+            "/b[height<=2160][height>=2160][fps<=60][ext=mp4][vcodec^=avc]"
             "/b[height<=2160][height>=2160][fps<=60]"
+            "/b[height<=2160][height>=2160][ext=mp4][vcodec^=avc]"
             "/b[height<=2160]"),
         (1080, None, "mkv", "bv*[height<=1080]+ba/b[height<=1080]"),
         # انحدار مُوثّق: فيديو 1080p60 فقط + طلب FPS=24 كان يسقط إلى 144p
         # (تنسيق 602). الآن يبقى البديل الأول مقتصراً على ارترس 1080p بالضبط،
         # فيمرّ yt-dlp إلى بديل "الجودة أولاً" ويحصل على 1080p.
         (1080, 24, "mp4",
-            "bv*[height<=1080][height>=1080][fps<=24][ext=mp4]+ba[ext=m4a]"
+            "bv*[height<=1080][height>=1080][fps<=24][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
+            "/bv*[height<=1080][height>=1080][fps<=24][ext=mp4]+ba[ext=m4a]"
             "/bv*[height<=1080][height>=1080][fps<=24]+ba"
+            "/bv*[height<=1080][height>=1080][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
             "/bv*[height<=1080][ext=mp4]+ba[ext=m4a]"
             "/bv*[height<=1080]+ba"
+            "/b[height<=1080][height>=1080][fps<=24][ext=mp4][vcodec^=avc]"
             "/b[height<=1080][height>=1080][fps<=24]"
+            "/b[height<=1080][height>=1080][ext=mp4][vcodec^=avc]"
             "/b[height<=1080]"),
     ],
 )
@@ -79,16 +97,62 @@ def test_fps_filter_never_reaches_below_requested_height():
     assert "[fps<=24]" in first_alternative
 
 
+def test_h264_alternatives_never_downgrade_resolution():
+    """تفضيل H.264 مشروط دائماً بالارتفاع المطلوب بالضبط.
+
+    على YouTube يوجد avc1 حتى 1080p غالباً (4K بصيغ AV1/VP9 فقط)، لذا لو
+    ربطنا فلتر الكودك بـ `height<=H` وحده لاختار yt-dlp أدنى ارترس يحمل
+    avc1 (مثل 360p) وحدث انحدار دقة. الارترس `[height>=H]` يمنع ذلك.
+    """
+
+    for height in (1080, 720, 1440):
+        for fps in (None, 30):
+            spec = build_format(height, fps, "mp4")
+            h264_alternatives = [a for a in spec.split("/") if "vcodec^=avc" in a]
+            assert h264_alternatives, f"لا يوجد بديل H.264 عند {height}p"
+            for alt in h264_alternatives:
+                assert f"[height>={height}]" in alt, alt
+            # يجب أن يسبق البديل غير المشروط حتى يُمنح H.264 فرصة أولاً
+            generic = [a for a in spec.split("/") if "[ext=mp4]" in a and "vcodec" not in a]
+            first_h264 = spec.split("/").index(h264_alternatives[0])
+            first_generic = spec.split("/").index(generic[0])
+            assert first_h264 < first_generic
+
+
+def test_best_quality_has_no_codec_filter():
+    """Best بلا ارترس ارتفاع => أي فلتر كودك قد يُسقط الدقة (AV1 بلا 1080p)."""
+
+    for build in (build_format, build_single_format):
+        assert "vcodec" not in build(None, None, "mp4")
+        assert "vcodec" not in build(None, 30, "mp4")
+
+
+def test_h264_preference_skipped_for_non_mp4():
+    """الحاوية غير mp4 => لا يُحقن فلتر كودك (لأن avc يُفضَّل داخل mp4 فقط)."""
+
+    assert build_format(1080, None, "mkv") == "bv*[height<=1080]+ba/b[height<=1080]"
+    assert "vcodec" not in build_single_format(1080, None, "mkv")
+
+
 @pytest.mark.parametrize(
     "height,fps,container,expected",
     [
-        (1080, None, "mp4", "b[height<=1080][ext=mp4]/b[height<=1080]"),
+        (
+            1080,
+            None,
+            "mp4",
+            "b[height<=1080][height>=1080][ext=mp4][vcodec^=avc]"
+            "/b[height<=1080][ext=mp4]"
+            "/b[height<=1080]",
+        ),
         (
             720,
             30,
             "mp4",
-            "b[height<=720][height>=720][fps<=30][ext=mp4]"
+            "b[height<=720][height>=720][fps<=30][ext=mp4][vcodec^=avc]"
+            "/b[height<=720][height>=720][fps<=30][ext=mp4]"
             "/b[height<=720][height>=720][fps<=30]"
+            "/b[height<=720][height>=720][ext=mp4][vcodec^=avc]"
             "/b[height<=720][ext=mp4]"
             "/b[height<=720]",
         ),
@@ -128,8 +192,11 @@ def test_build_opts_merges_video_and_audio_with_ffmpeg(tmp_path):
     )
 
     assert opts["format"] == (
-        "bv*[height<=1080][ext=mp4]+ba[ext=m4a]"
-        "/bv*[height<=1080]+ba/b[height<=1080]"
+        "bv*[height<=1080][height>=1080][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
+        "/bv*[height<=1080][ext=mp4]+ba[ext=m4a]"
+        "/bv*[height<=1080]+ba"
+        "/b[height<=1080][height>=1080][ext=mp4][vcodec^=avc]"
+        "/b[height<=1080]"
     )
     assert opts["merge_output_format"] == "mp4"
     assert opts["ffmpeg_location"] == "C:/ffmpeg/bin/ffmpeg.exe"
@@ -143,7 +210,11 @@ def test_build_opts_without_ffmpeg_uses_single_file(tmp_path):
         ffmpeg_location=None,
     )
 
-    assert opts["format"] == "b[height<=1080][ext=mp4]/b[height<=1080]"
+    assert opts["format"] == (
+        "b[height<=1080][height>=1080][ext=mp4][vcodec^=avc]"
+        "/b[height<=1080][ext=mp4]"
+        "/b[height<=1080]"
+    )
     assert "merge_output_format" not in opts
 
 

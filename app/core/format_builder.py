@@ -1,4 +1,4 @@
-"""بناء خيارات تنسيق yt-dlp من اختيار الجودة ومعدل الإطارات."""
+"""بناء خيارات تنسيق yt-dlp من اختيار الجودة ومعدل الإطارات والكودك."""
 
 from __future__ import annotations
 
@@ -8,6 +8,10 @@ from typing import Optional
 from app.config import normalize_quality
 from app.models.download_task import VideoKind
 from app.utils.paths import download_dir
+
+# تفضيل كودك H.264 داخل حاوية mp4: المستكشف (ويندوز) لا يولّد مصغّرات
+# لـ AV1/VP9 بلا إضافات، وavc1/avc3 هما اسمي H.264 في يوتيوب وYT-DLP.
+_H264 = "[vcodec^=avc]"
 
 
 QUALITY_HEIGHTS = {
@@ -53,15 +57,24 @@ def _strict_fps(height: Optional[int], fps: Optional[int]) -> str:
 def build_format(height: Optional[int], fps: Optional[int], container: str = "mp4") -> str:
     """بناء سلسلة `format` لـ yt-dlp (فيديو + صوت ثم دمج — يتطلب ffmpeg).
 
-    القاعدة: **الجودة أولاً، وFPS مراعاة لا قيد**.
+    القاعدة: **الجودة أولاً، وFPS مراعاة لا قيد، وتفضيل H.264 ما لم يُخفِّض
+    الدقة**.
 
     1. تطبيق FPS عند الارتفاع المختار بالضبط (لا يخفض الدقة أبداً).
-    2. تجاهل FPS والرجوع لأفضل ما يحقق الارتفاع المختار.
-    3. ملف واحد عند تعذّر فصل الصوت عن الفيديو (بنفس الترتيب).
+    2. تفضيل كودك H.264 داخل mp4 عند توفّره **عند الارتفاع المطلوب نفسه**:
+       بديل مشروط بارترس الارتفاع المطلوب فلا يُنزل الدقة أبداً؛ فإن لم يوجد
+       H.264 عند هذا الارتفاع يمرّ إلى البديل العام (أي كودك — الجودة أولاً).
+       يُتجاهل التفضيل في Best لعدم وجود ارترس ارتفاع يُربط به (شرطه قد
+       يُسقط الدقة من 4K إلى 1080p مثلاً).
+       السبب: المستكشف لا يولّد مصغّرات لـ AV1/VP9 بلا إضافات، وavc1/avc3
+       هما اسمي H.264 في yt-dlp.
+    3. تجاهل FPS والرجوع لأفضل ما يحقق الارتفاع المختار.
+    4. ملف واحد عند تعذّر فصل الصوت عن الفيديو (بنفس الترتيب).
     """
 
     is_mp4 = (container or "").strip().lower() == "mp4"
     cap = _cap(height)
+    exact = _exact(height)
     strict = _strict_fps(height, fps)
 
     alternatives: list[str] = []
@@ -69,17 +82,26 @@ def build_format(height: Optional[int], fps: Optional[int], container: str = "mp
     # 1) مراعاة FPS — فقط عند الارتفاع المطلوب بالضبط.
     if strict:
         if is_mp4:
+            # تفضيل H.264 داخل القيود نفسها (نفس الارتفاع ونفس FPS).
+            alternatives.append(f"bv*{strict}[ext=mp4]{_H264}+ba[ext=m4a]")
             alternatives.append(f"bv*{strict}[ext=mp4]+ba[ext=m4a]")
         alternatives.append(f"bv*{strict}+ba")
 
-    # 2) الجودة أولاً: أفضل ما يطابق الارتفاع بأي معدل إطارات.
+    # 2) الجودة أولاً: أفضل ما يطابق الارتفاع بأي معدل إطارات — مع بديل
+    #    H.264 مشروط بالارتفاع المطلوب بالضبط فلا يُنزل الدقة أبداً.
+    if is_mp4 and exact:
+        alternatives.append(f"bv*{exact}[ext=mp4]{_H264}+ba[ext=m4a]")
     if is_mp4:
         alternatives.append(f"bv*{cap}[ext=mp4]+ba[ext=m4a]")
     alternatives.append(f"bv*{cap}+ba")
 
     # 3) ملف واحد (تنسيقات مدمجة) بنفس الأولويات.
     if strict:
+        if is_mp4:
+            alternatives.append(f"b{strict}[ext=mp4]{_H264}")
         alternatives.append(f"b{strict}")
+    if is_mp4 and exact:
+        alternatives.append(f"b{exact}[ext=mp4]{_H264}")
     alternatives.append(f"b{cap}")
 
     return "/".join(alternatives)
@@ -140,19 +162,25 @@ def build_single_format(
     الدمج بين مسار فيديو ومسار صوت يتطلب ffmpeg، لذا نختار أفضل ملف
     واحد متاح يحتوي على الصوت والصورة معاً — بنفس قاعدة "الجودة أولاً":
     نحاول FPS عند الارتفاع المطلوب بالضبط ثم نتجاهله بدل خفض الدقة.
+    تفضيل H.264 يُضاف داخل mp4 مشروطاً بالارتفاع المطلوب نفسه فلا يُنزل
+    الدقة (وينفع لإظهار المصغّرات في المستكشف).
     """
 
     is_mp4 = (container or "").strip().lower() == "mp4"
     cap = _cap(height)
+    exact = _exact(height)
     strict = _strict_fps(height, fps)
 
     alternatives: list[str] = []
 
     if strict:
         if is_mp4:
+            alternatives.append(f"b{strict}[ext=mp4]{_H264}")
             alternatives.append(f"b{strict}[ext=mp4]")
         alternatives.append(f"b{strict}")
 
+    if is_mp4 and exact:
+        alternatives.append(f"b{exact}[ext=mp4]{_H264}")
     if is_mp4:
         alternatives.append(f"b{cap}[ext=mp4]")
     alternatives.append(f"b{cap}")
