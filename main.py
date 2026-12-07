@@ -19,16 +19,54 @@ from pathlib import Path
 
 from app.core.history import HistoryDB
 from app.core.settings_manager import SettingsManager
+from app.config import APP_VERSION
 from app.i18n.translator import Translator
 from app.ui.main_window import MainWindow
 from app.ui.theme_manager import ThemeManager
 from app.utils.paths import app_data_dir, resource_path
 
 
+def _load_app_fonts(app: QApplication) -> str | None:
+    """يسجّل كل ملفات الخط في assets/fonts ويطبّق العائلة الأساسية على التطبيق.
+
+    تُسجَّل كل الملفات دفعةً واحدة لأن الأوزان أجزاء من عائلة واحدة:
+    Rubik-Regular وRubik-Bold وجهان لعائلة "Rubik"، ووجودهما معاً هو ما
+    يتيح صراحةً وزني 400 و700 (يراجع ThemeManager._snap_weights).
+    """
+
+    try:
+        from PySide6.QtGui import QFont, QFontDatabase
+    except Exception:
+        return None
+
+    fonts_dir = resource_path("fonts")
+    if not fonts_dir.is_dir():
+        return None
+
+    family: str | None = None
+    files = sorted(fonts_dir.glob("*.ttf")) + sorted(fonts_dir.glob("*.otf"))
+    for font_path in files:
+        font_id = QFontDatabase.addApplicationFont(str(font_path))
+        if font_id == -1:
+            continue
+        families = QFontDatabase.applicationFontFamilies(font_id)
+        if families and family is None:
+            family = families[0]
+    if not family:
+        return None
+
+    font = QFont(family)
+    font.setWeight(QFont.Weight.Normal)
+    font.setPixelSize(14)  # يوافق typo_base
+    font.setStyleStrategy(QFont.StyleStrategy.PreferAntialias)
+    app.setFont(font)
+    return family
+
+
 def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("LumaGrab")
-    app.setApplicationVersion("0.1.0")
+    app.setApplicationVersion(APP_VERSION)
     app.setStyle("Fusion")
 
     # أيقونة التطبيق (نافذة + شريط النظام)
@@ -36,32 +74,9 @@ def main() -> int:
     if icon_path.exists():
         app.setWindowIcon(QIcon(str(icon_path)))
 
-    # تحميل خط Tajawal بكل أوزانه وتطبيقه على واجهة التطبيق
+    # تحميل خطوط assets/fonts (كل الأوزان) قبل أي بناء واجهة
     try:
-        from PySide6.QtGui import QFont, QFontDatabase
-
-        arabic_fonts = [
-            resource_path("fonts/Tajawal-Regular.ttf"),
-            resource_path("fonts/Tajawal-Medium.ttf"),
-            resource_path("fonts/Tajawal-Bold.ttf"),
-            resource_path("fonts/Tajawal-Black.ttf"),
-            resource_path("fonts/Cairo-Regular.ttf"),
-        ]
-        family: str | None = None
-        # نُسجّل كل الأوزان (لا نتوقف عند أول ملف) حتى يعمل Medium/Bold/Black
-        for font_path in arabic_fonts:
-            if not font_path.exists():
-                continue
-            font_id = QFontDatabase.addApplicationFont(str(font_path))
-            if font_id == -1:
-                continue
-            families = QFontDatabase.applicationFontFamilies(font_id)
-            if families and family is None:
-                family = families[0]
-        if family:
-            font = QFont(family, 11)
-            font.setStyleStrategy(QFont.StyleStrategy.PreferAntialias)
-            app.setFont(font)
+        _load_app_fonts(app)
     except Exception:
         pass
 

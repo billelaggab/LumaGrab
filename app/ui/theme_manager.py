@@ -91,7 +91,56 @@ class ThemeManager(QObject):
         # سهم القائمة المنسدلة: صورة مولَّدة بلون النص الهادئ للمظهر الحالي
         result["combo_arrow"] = f'url("{self._ensure_arrow_png(result.get("text_muted", "#7A8699"))}")'
 
+        # أوزان الخط: نقرّبها إلى الوجوه المتاحة فعلياً للعائلة الأساسية
+        self._snap_weights(result)
+
         return result
+
+    # رموز الأوزان التي تُقرَّب إلى الوجوه المتاحة
+    _WEIGHT_TOKENS = (
+        "typo_weight_normal",
+        "typo_weight_medium",
+        "typo_weight_semibold",
+        "typo_weight_bold",
+    )
+
+    @staticmethod
+    def _snap_weights(tokens: dict[str, str]) -> None:
+        """يُقرّب رموز أوزان الخط إلى أوزان الوجوه المسجَّلة للعائلة الأساسية.
+
+        خط Rubik يُشحن بوجهين فقط: Regular (400) وBold (700)، بينما تطلب
+        رموز التصميم 500 (medium) و600 (semibold) لا وجود لهما. يختار Qt
+        صمتاً أقرب وجه (500→400، 600→700)، لكن الاعتماد على ذلك الضمني
+        هشّ: فإن أُضيف وجه وسيط لاحقاً تتغيّر النتيجة دون أن يلاحظ أحد.
+        فنُصرّح بالوجه الحقيقي (أقرب وزن متاح، عند التساوي الأدنى) فلا يُطلب
+        وزن غير موجود ولا مجال لرسم اصطناعي.
+
+        إن لم تكن عائلة مسجَّلة (بيئة اختبار / خط مفقود) نُبقي أوزان التصميم.
+        """
+
+        family = tokens.get("typo_family", "").split(",")[0].strip().strip('"')
+        if not family:
+            return
+        try:
+            from PySide6.QtGui import QFontDatabase
+
+            db = QFontDatabase()
+            styles = db.styles(family)
+            available = sorted({db.font(family, style, 10).weight() for style in styles})
+        except Exception:
+            return
+        if not available:
+            return  # العائلة غير مسجَّلة → لا نُخَيّر التصميم
+
+        for key in ThemeManager._WEIGHT_TOKENS:
+            if key not in tokens:
+                continue
+            try:
+                requested = int(tokens[key])
+            except ValueError:
+                continue
+            nearest = min(available, key=lambda w: (abs(w - requested), w))
+            tokens[key] = str(nearest)
 
     @staticmethod
     def _ensure_arrow_png(color: str) -> str:

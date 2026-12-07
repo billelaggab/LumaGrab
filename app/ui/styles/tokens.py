@@ -154,7 +154,9 @@ RADIUS = {
 # TYPOGRAPHY
 # ──────────────────────────────────────────────
 TYPOGRAPHY = {
-    "family": '"Segoe UI Variable", "Segoe UI", "Tajawal", "Inter", -apple-system, sans-serif',
+    # Rubik (المُضمّن في assets/fonts: Regular + Bold) أولاً؛ بقية القوائم
+    # احتياط، وتسقط عليها الأحرف غير المدعومة في Rubik (مثل العربية)
+    "family": '"Rubik", "Segoe UI Variable", "Segoe UI", "Tajawal", "Inter", -apple-system, sans-serif',
     "size": {
         "xs": 11,
         "sm": 12,
