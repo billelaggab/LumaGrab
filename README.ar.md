@@ -10,6 +10,8 @@
   <a href="README.md">English</a> · <b>العربية</b> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <a href="README.ru.md">Русский</a> · <a href="README.tr.md">Türkçe</a>
 </p>
 
+> 🔄 **مُزامَنة مع [README.md](README.md) · commit SYNC_COMMIT**
+
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10+-blue?style=for-the-badge&logo=python" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/PySide6-6.6+-green?style=for-the-badge&logo=qt" alt="PySide6 6.6+"/>
@@ -377,6 +379,18 @@ LumaGrab/
 - 📖 [`docs/10-testing.md`](docs/10-testing.md) — كيف تُكتب الاختبارات
 
 يُرجى إبقاء كل الاختبارات ناجحة (`python -m pytest -q`)، وتشغيل `ruff` على الكود الجديد، وإضافة اختبارات لكل تغيير سلوكي.
+
+### 🌍 إضافة ترجمة
+
+تُوضع الترجمات بجانب هذا الملف باسم `README.<code>.md` ويجب أن:
+
+1. تحتفظ **بنفس الأقسام وترتيبها وجداولها** كما في [`README.md`](README.md) (مصدر الحقيقة).
+2. تحمل شريط اللغات كاملاً في الأعلى (أضف رابط لغتك فيه، واضعه عريضاً في ملفك).
+3. تُبقي الأوامر والمسارات والشارات وروابط الصور والصور كما هي — مع إعادة استخدام `docs/Images/HomeEN.PNG` ما لم تتوفر لقطة بلغتك.
+4. تُعيد بناء الفهرس بحيث يطابق كل رابط المعرّف الذي يولّده GitHub من عنوانك المترجم (أحرف صغيرة، حذف الإيموجي، المسافات ← `-`).
+5. تُحدّث سطر المزامنة (`🔄 Synced with …`) ليشير إلى الـ commit الذي تطابقت معه الترجمة آخر مرة.
+
+ثم افتح pull request يضيف ملفك ويربطه من شريط اللغات في كل الترجمات.
 
 ---
 

@@ -10,6 +10,8 @@
   <a href="README.md">English</a> · <a href="README.ar.md">العربية</a> · <b>Español</b> · <a href="README.pt-BR.md">Português</a> · <a href="README.ru.md">Русский</a> · <a href="README.tr.md">Türkçe</a>
 </p>
 
+> 🔄 **Sincronizado con [README.md](README.md) · commit SYNC_COMMIT**
+
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10+-blue?style=for-the-badge&logo=python" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/PySide6-6.6+-green?style=for-the-badge&logo=qt" alt="PySide6 6.6+"/>
@@ -379,6 +381,18 @@ Las contribuciones son bienvenidas. Antes de empezar, lee:
 - 📖 [`docs/10-testing.md`](docs/10-testing.md) — cómo se escriben las pruebas
 
 Por favor, mantén la suite en verde (`python -m pytest -q`), ejecuta `ruff` sobre el código nuevo y añade pruebas para cualquier cambio de comportamiento.
+
+### 🌍 Añadir una traducción
+
+Las traducciones viven junto a este archivo como `README.<code>.md` y deben:
+
+1. Mantener **las mismas secciones, orden y tablas** que [`README.md`](README.md) (la fuente de verdad).
+2. Llevar la barra de idiomas completa arriba (añade tu enlace ahí, en negrita en tu propio archivo).
+3. Dejar intactos comandos, rutas, insignias, URLs y referencias de imagen — reutiliza `docs/Images/HomeEN.PNG` salvo que exista una captura en tu idioma.
+4. Reconstruir el índice para que cada enlace coincida con el ancla que GitHub genera desde tu título traducido (minúsculas, sin emoji, espacios → `-`).
+5. Mantener la línea de sincronización (`🔄 Synced with …`) apuntando al commit donde la traducción coincidió por última vez con el original.
+
+Después, abre un pull request que añada tu archivo y lo enlace desde la barra de idiomas de todas las traducciones.
 
 ---
 

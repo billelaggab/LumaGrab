@@ -378,6 +378,18 @@ Contributions are welcome. Before starting, read:
 
 Please keep the suite green (`python -m pytest -q`), run `ruff` on new code, and add tests for any behaviour change.
 
+### 🌍 Adding a translation
+
+Translations live next to this file as `README.<code>.md` and must:
+
+1. Keep the **same sections, order and tables** as [`README.md`](README.md) (the source of truth).
+2. Carry the full language bar at the top (add your link there, bolded in your own file).
+3. Leave commands, paths, badges, URLs and image references untouched — reuse `docs/Images/HomeEN.PNG` unless a screenshot in your language exists.
+4. Rebuild the table of contents so every link matches the anchor GitHub generates from your translated heading (lowercase, emoji removed, spaces → `-`).
+5. Keep the sync line (`🔄 Synced with …`) pointing at the commit where the translation last matched the source.
+
+Then open a pull request that adds your file and links it from every language bar.
+
 ---
 
 ## 📄 License

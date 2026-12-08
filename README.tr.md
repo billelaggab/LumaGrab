@@ -10,6 +10,8 @@
   <a href="README.md">English</a> · <a href="README.ar.md">العربية</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <a href="README.ru.md">Русский</a> · <b>Türkçe</b>
 </p>
 
+> 🔄 **[README.md](README.md) ile senkronize · commit SYNC_COMMIT**
+
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10+-blue?style=for-the-badge&logo=python" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/PySide6-6.6+-green?style=for-the-badge&logo=qt" alt="PySide6 6.6+"/>
@@ -379,6 +381,18 @@ Katkılar memnuniyetle karşılanır. Başlamadan önce şunları okuyun:
 - 📖 [`docs/10-testing.md`](docs/10-testing.md) — testlerin nasıl yazıldığı
 
 Lütfen test paketini yeşil tutun (`python -m pytest -q`), yeni kod üzerinde `ruff` çalıştırın ve her davranış değişikliği için test ekleyin.
+
+### 🌍 Çeviri ekleme
+
+Çeviriler bu dosyanın yanında `README.<code>.md` adıyla bulunur ve şunları yapmalıdır:
+
+1. [`README.md`](README.md) ile **aynı bölümleri, sırayı ve tabloları** korumalıdır (gerçek kaynak).
+2. Başta tam dil çubuğu bulunmalıdır (bağlantınızı oraya ekleyin, kendi dosyanızda kalın yazın).
+3. Komutları, yolları, rozetleri, URL'leri ve görsel referansları olduğu gibi bırakmalıdır — dilinizde bir ekran görüntüsü yoksa `docs/Images/HomeEN.PNG` kullanın.
+4. İçindekiler tablosunu, her bağlantının çevrilmiş başlığınızdan üretilen çapa ile eşleşecek biçimde yeniden kurmalıdır (küçük harf, emojiler çıkarılmış, boşluklar → `-`).
+5. Eşitleme satırını (`🔄 Synced with …`) çevirinin en son kaynakla eşleştiği commit'i gösterecek biçimde güncel tutmalıdır.
+
+Ardından dosyanızı ekleyen ve tüm dil çubuklarından bağlayan bir pull request açın.
 
 ---
 
