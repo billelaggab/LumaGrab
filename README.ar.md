@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a>  ·  <b>العربية</b>
+  <a href="README.md">English</a> · <b>العربية</b> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <a href="README.ru.md">Русский</a> · <a href="README.tr.md">Türkçe</a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 - [🧪 الاختبار](#-الاختبار)
 - [📁 هيكل المشروع](#-هيكل-المشروع)
 - [📚 التوثيق](#-التوثيق)
-- [🗺️ خارطة الطريق](#-خارطة-الطريق)
+- [🗺️ خارطة الطريق](#%EF%B8%8F-خارطة-الطريق)
 - [🤝 المساهمة](#-المساهمة)
 - [📄 الترخيص](#-الترخيص)
 - [⚖️ إشعار قانوني](#️-إشعار-قانوني)

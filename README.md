@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <b>English</b>  ·  <a href="README.ar.md">العربية</a>
+  <b>English</b> · <a href="README.ar.md">العربية</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <a href="README.ru.md">Русский</a> · <a href="README.tr.md">Türkçe</a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 - [🧪 Testing](#-testing)
 - [📁 Project Structure](#-project-structure)
 - [📚 Documentation](#-documentation)
-- [🗺️ Roadmap](#-roadmap)
+- [🗺️ Roadmap](#%EF%B8%8F-roadmap)
 - [🤝 Contributing](#-contributing)
 - [📄 License](#-license)
 - [⚖️ Legal Notice](#%EF%B8%8F-legal-notice)
