@@ -10,7 +10,7 @@
   <a href="README.md">English</a> · <b>العربية</b> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <a href="README.ru.md">Русский</a> · <a href="README.tr.md">Türkçe</a>
 </p>
 
-> 🔄 **مُزامَنة مع [README.md](README.md) · commit SYNC_COMMIT**
+> 🔄 **مُزامَنة مع [README.md](README.md) · commit 9fa5e8a**
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10+-blue?style=for-the-badge&logo=python" alt="Python 3.10+"/>
