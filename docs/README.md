@@ -21,7 +21,6 @@
 | [11-build-and-release.md](11-build-and-release.md) | التحزيم والتوزيع | المطورون |
 | [12-risks-and-legal.md](12-risks-and-legal.md) | المخاطر والاعتبارات القانونية | الجميع |
 | [13-roadmap.md](13-roadmap.md) | خارطة الطريق ومعايير الاكتمال | الجميع |
-| [14-decisions.md](14-decisions.md) | سجل القرارات المعمارية (ADR) | المطورون |
 
 ## ترتيب القراءة المقترح
 
