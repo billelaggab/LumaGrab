@@ -21,20 +21,14 @@
 
 ---
 
-## 📸 Screenshots
+## 📸 Screenshot
 
-> Both screenshots are captured in the **dark theme** (the app also ships with a light theme and a "follow system" option).
+> Captured in the **dark theme** (the app also ships with a light theme and a "follow system" option).
 
 <p align="center">
   <img src="docs/Images/HomeEN.PNG" alt="LumaGrab home screen — English, dark theme" width="800"/>
   <br/>
   <em>Home screen — <b>English (LTR) · Dark theme</b></em>
-</p>
-
-<p align="center">
-  <img src="docs/Images/HomeAR.PNG" alt="LumaGrab الرئيسية — العربية، المظهر الداكن" width="800"/>
-  <br/>
-  <em>Home screen — <b>Arabic (RTL) · Dark theme</b></em>
 </p>
 
 ---
