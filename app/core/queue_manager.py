@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import time
 import uuid
 from typing import Callable, Optional
 
@@ -146,6 +147,8 @@ class QueueManager(QObject):
         self._live_workers: set[DownloadWorker] = set()
         # مهام تنتظر تأخير إعادة المحاولة؛ لا تُجدول قبل انتهاء التأخير
         self._retry_pending: set[str] = set()
+        # آخر حفظ لتقدّم كل مهمة في القاعدة (تخفيف الكتابات المتكررة)
+        self._last_persist: dict[str, float] = {}
         self._lock = threading.Lock()
         self._running = False
         self._shutdown = False
@@ -268,6 +271,7 @@ class QueueManager(QObject):
         self.db.remove_from_queue(task_id)
         # إزالة من الذاكرة حتى لا تتراكم المهام الملغاة
         self._tasks.pop(task_id, None)
+        self._last_persist.pop(task_id, None)
         self.task_removed.emit(task_id)
         self._schedule()
 
@@ -295,6 +299,7 @@ class QueueManager(QObject):
         ]
         for task_id in removed:
             self._tasks.pop(task_id, None)
+            self._last_persist.pop(task_id, None)
             self.db.remove_from_queue(task_id)
             self.task_removed.emit(task_id)
         self.db.clear_completed()
@@ -334,6 +339,7 @@ class QueueManager(QObject):
 
         self._tasks.pop(task_id, None)
         self._retry_pending.discard(task_id)
+        self._last_persist.pop(task_id, None)
         self.db.remove_from_queue(task_id)
         self.task_removed.emit(task_id)
         self._schedule()
@@ -447,15 +453,22 @@ class QueueManager(QObject):
         task.downloaded_bytes = downloaded
         task.total_bytes = total
         task.updated_at = utcnow()
-        self.db.update_task_state(
-            task_id,
-            task.state,
-            progress=percent,
-            speed=speed,
-            eta=eta,
-            downloaded_bytes=downloaded,
-            total_bytes=total,
-        )
+        # حفظ مُخفَّض في القاعدة: كل حدث تقدّم (~50/ثانية) يستدعي الكتابة
+        # فيُثقل الخيط الرئيسي بلا داعٍ. الكتابة الآن كل ~700ms أو عند
+        # اكتمال النسبة؛ الواجهة تتحدّث عبر الإشارة في كل حدث (خفيفة)،
+        # وانتقالات الحالة تُحفظ عبر _transition دائماً فلا يضيع شيء.
+        now = time.monotonic()
+        if percent >= 100 or now - self._last_persist.get(task_id, 0.0) >= 0.7:
+            self._last_persist[task_id] = now
+            self.db.update_task_state(
+                task_id,
+                task.state,
+                progress=percent,
+                speed=speed,
+                eta=eta,
+                downloaded_bytes=downloaded,
+                total_bytes=total,
+            )
         self.task_updated.emit(task_id)
 
     def _on_state_changed(self, task_id, state_str, worker=None) -> None:

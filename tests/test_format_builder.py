@@ -26,7 +26,9 @@ from app.ui.quality_warning import quality_warning
             None,
             "mp4",
             # تفضيل H.264 مشروط بالارتفاع المطلوب بالضبط (لا يُنزل الدقة)
-            "bv*[height<=1080][height>=1080][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
+            # + تفضيل بروتوكول m3u8 المجزّأ على الارترس الدقيق نفسه
+            "bv*[height<=1080][height>=1080][ext=mp4][vcodec^=avc][protocol^=m3u8]+ba[ext=m4a]"
+            "/bv*[height<=1080][height>=1080][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
             "/bv*[height<=1080][ext=mp4]+ba[ext=m4a]"
             "/bv*[height<=1080]+ba"
             "/b[height<=1080][height>=1080][ext=mp4][vcodec^=avc]"
@@ -37,14 +39,18 @@ from app.ui.quality_warning import quality_warning
             30,
             "mp4",
             # 1) FPS عند الارتفاع المطلوب بالضبط فقط (مع تفضيل H.264)
-            "bv*[height<=720][height>=720][fps<=30][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
+            "bv*[height<=720][height>=720][fps<=30][ext=mp4][vcodec^=avc][protocol^=m3u8]+ba[ext=m4a]"
+            "/bv*[height<=720][height>=720][fps<=30][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
+            "/bv*[height<=720][height>=720][fps<=30][ext=mp4][protocol^=m3u8]+ba[ext=m4a]"
             "/bv*[height<=720][height>=720][fps<=30][ext=mp4]+ba[ext=m4a]"
+            "/bv*[height<=720][height>=720][fps<=30][protocol^=m3u8]+ba"
             "/bv*[height<=720][height>=720][fps<=30]+ba"
             # 2) الجودة أولاً بأي FPS — بديل H.264 عند الارتفاع نفسه
+            "/bv*[height<=720][height>=720][ext=mp4][vcodec^=avc][protocol^=m3u8]+ba[ext=m4a]"
             "/bv*[height<=720][height>=720][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
             "/bv*[height<=720][ext=mp4]+ba[ext=m4a]"
             "/bv*[height<=720]+ba"
-            # 3) ملف واحد بنفس الترتيب
+            # 3) ملف واحد بنفس الترتيب (بلا تفضيل بروتوكول)
             "/b[height<=720][height>=720][fps<=30][ext=mp4][vcodec^=avc]"
             "/b[height<=720][height>=720][fps<=30]"
             "/b[height<=720][height>=720][ext=mp4][vcodec^=avc]"
@@ -55,9 +61,14 @@ from app.ui.quality_warning import quality_warning
         # (فلتر كودك بلا ارترس قد يُسقط الدقة من 4K إلى 1080p)
         (None, 30, "mp4", "bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b"),
         (2160, 60, "mp4",
-            "bv*[height<=2160][height>=2160][fps<=60][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
+            # مرساة الارتفاع الدقيقة تتقدّم ببروتوكول m3u8 المجزّأ
+            "bv*[height<=2160][height>=2160][fps<=60][ext=mp4][vcodec^=avc][protocol^=m3u8]+ba[ext=m4a]"
+            "/bv*[height<=2160][height>=2160][fps<=60][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
+            "/bv*[height<=2160][height>=2160][fps<=60][ext=mp4][protocol^=m3u8]+ba[ext=m4a]"
             "/bv*[height<=2160][height>=2160][fps<=60][ext=mp4]+ba[ext=m4a]"
+            "/bv*[height<=2160][height>=2160][fps<=60][protocol^=m3u8]+ba"
             "/bv*[height<=2160][height>=2160][fps<=60]+ba"
+            "/bv*[height<=2160][height>=2160][ext=mp4][vcodec^=avc][protocol^=m3u8]+ba[ext=m4a]"
             "/bv*[height<=2160][height>=2160][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
             "/bv*[height<=2160][ext=mp4]+ba[ext=m4a]"
             "/bv*[height<=2160]+ba"
@@ -65,14 +76,19 @@ from app.ui.quality_warning import quality_warning
             "/b[height<=2160][height>=2160][fps<=60]"
             "/b[height<=2160][height>=2160][ext=mp4][vcodec^=avc]"
             "/b[height<=2160]"),
+        # mkv: بلا فلتر كودك ولا ارترس دقيق => بلا تفضيل بروتوكول أيضاً
         (1080, None, "mkv", "bv*[height<=1080]+ba/b[height<=1080]"),
         # انحدار مُوثّق: فيديو 1080p60 فقط + طلب FPS=24 كان يسقط إلى 144p
         # (تنسيق 602). الآن يبقى البديل الأول مقتصراً على ارترس 1080p بالضبط،
         # فيمرّ yt-dlp إلى بديل "الجودة أولاً" ويحصل على 1080p.
         (1080, 24, "mp4",
-            "bv*[height<=1080][height>=1080][fps<=24][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
+            "bv*[height<=1080][height>=1080][fps<=24][ext=mp4][vcodec^=avc][protocol^=m3u8]+ba[ext=m4a]"
+            "/bv*[height<=1080][height>=1080][fps<=24][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
+            "/bv*[height<=1080][height>=1080][fps<=24][ext=mp4][protocol^=m3u8]+ba[ext=m4a]"
             "/bv*[height<=1080][height>=1080][fps<=24][ext=mp4]+ba[ext=m4a]"
+            "/bv*[height<=1080][height>=1080][fps<=24][protocol^=m3u8]+ba"
             "/bv*[height<=1080][height>=1080][fps<=24]+ba"
+            "/bv*[height<=1080][height>=1080][ext=mp4][vcodec^=avc][protocol^=m3u8]+ba[ext=m4a]"
             "/bv*[height<=1080][height>=1080][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
             "/bv*[height<=1080][ext=mp4]+ba[ext=m4a]"
             "/bv*[height<=1080]+ba"
@@ -117,6 +133,32 @@ def test_h264_alternatives_never_downgrade_resolution():
             first_h264 = spec.split("/").index(h264_alternatives[0])
             first_generic = spec.split("/").index(generic[0])
             assert first_h264 < first_generic
+
+
+def test_m3u8_preference_only_on_exact_height_anchors():
+    """تفضيل m3u8 يظهر فقط مع ارترس ارتفاع دقيق (لا يُنزل الدقة أبداً).
+
+    البديل المجزّأ يجب أن يبقى مقتصراً على ``[height>=H]`` نفسه، وإلا
+    لاختار yt-dlp أدنى ارترس متاح في m3u8 وحدث انحدار دقة.
+    """
+
+    for height in (1080, 720, 2160):
+        spec = build_format(height, None, "mp4")
+        m3u8_alternatives = [a for a in spec.split("/") if "protocol^=m3u8" in a]
+        assert m3u8_alternatives, f"لا يوجد بديل m3u8 عند {height}p"
+        for alt in m3u8_alternatives:
+            # مرساة ارتفاع دقيقة مطلوبة في الفيديو قبل الصوت
+            assert f"[height>={height}]" in alt.split("+ba")[0], alt
+            # البديل غير المجزّأ محفوظ بعده مباشرة (Fallback آمن)
+            original = alt.replace("[protocol^=m3u8]", "", 1)
+            assert original in spec.split("/"), original
+        # Best (بلا ارترس) و mkv لا يُفضَّل فيه m3u8 إطلاقاً
+    assert "protocol^=m3u8" not in build_format(None, None, "mp4")
+    assert "protocol^=m3u8" not in build_format(1080, None, "mkv")
+    # الملف الواحد (b) لا يُمسّ بأبدال مجزّأة
+    assert not any(
+        "protocol^=m3u8" in a for a in build_single_format(1080, None, "mp4").split("/")
+    )
 
 
 def test_best_quality_has_no_codec_filter():
@@ -192,12 +234,15 @@ def test_build_opts_merges_video_and_audio_with_ffmpeg(tmp_path):
     )
 
     assert opts["format"] == (
-        "bv*[height<=1080][height>=1080][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
+        "bv*[height<=1080][height>=1080][ext=mp4][vcodec^=avc][protocol^=m3u8]+ba[ext=m4a]"
+        "/bv*[height<=1080][height>=1080][ext=mp4][vcodec^=avc]+ba[ext=m4a]"
         "/bv*[height<=1080][ext=mp4]+ba[ext=m4a]"
         "/bv*[height<=1080]+ba"
         "/b[height<=1080][height>=1080][ext=mp4][vcodec^=avc]"
         "/b[height<=1080]"
     )
+    # تنزيل شظايا متزامن = تجاوز تقييد الاتصال الواحد إلى يوتيوب
+    assert opts["concurrent_fragment_downloads"] == 8
     assert opts["merge_output_format"] == "mp4"
     assert opts["ffmpeg_location"] == "C:/ffmpeg/bin/ffmpeg.exe"
 

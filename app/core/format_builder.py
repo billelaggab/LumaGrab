@@ -54,6 +54,32 @@ def _strict_fps(height: Optional[int], fps: Optional[int]) -> str:
     return f"{_exact(height)}[fps<={fps}]"
 
 
+def _prefer_fragmented(alt: str) -> list[str]:
+    """يضع قبل البديل بديلاً مطابقاً لكن ببروتوكول مجزّأ (m3u8/HLS).
+
+    التنزيل عبر m3u8 يفتح اتصالاً مستقلاً لكل شظية، ومع
+    ``concurrent_fragment_downloads`` تتوازى هذه الاتصالات فيتجاوز
+    التطبيق تقييد الاتصال الواحد (يُقيَّد اتصال يوتيوب الواحد بنحو
+    0.75 MB/s بينما 8 اتصالات تصل لسرعة السطر الكاملة).
+
+    شرطان للسلامة:
+    * ارترس الارتفاع يجب أن يكون دقيقاً (``height>=``) — بديل بحده
+      الأعلى ``height<=H`` قد يختار أدنى ارترس متاح في m3u8 فتنخفض
+      الدقة، والقاعدة عدم خفض الدقة مطلقاً.
+    * البديل يجب أن يجمع فيديو+صوت (``bv+ba``)؛ أبدال الملف الواحد
+      ``b[...]`` لا تُمسّ.
+
+    يعيد ``[البديل المجزّأ، البديل الأصلي]`` أو ``[البديل]`` حين لا
+    يتحقق الشرطان (يبقى الترتيب كما هو تماماً).
+    """
+
+    if "+ba" not in alt:
+        return [alt]
+    if "height>=" not in alt.split("+ba", 1)[0]:
+        return [alt]
+    return [alt.replace("+ba", "[protocol^=m3u8]+ba", 1), alt]
+
+
 def build_format(height: Optional[int], fps: Optional[int], container: str = "mp4") -> str:
     """بناء سلسلة `format` لـ yt-dlp (فيديو + صوت ثم دمج — يتطلب ffmpeg).
 
@@ -70,6 +96,9 @@ def build_format(height: Optional[int], fps: Optional[int], container: str = "mp
        هما اسمي H.264 في yt-dlp.
     3. تجاهل FPS والرجوع لأفضل ما يحقق الارتفاع المختار.
     4. ملف واحد عند تعذّر فصل الصوت عن الفيديو (بنفس الترتيب).
+    5. تفضيل البروتوكول المجزّأ m3u8 داخل كل بديل مرساة بارتفاع دقيق
+       (انظر ``_prefer_fragmented``): نفس الدقة ونفس الكودك لكن باتصالات
+       متوازية أسرع.
     """
 
     is_mp4 = (container or "").strip().lower() == "mp4"
@@ -104,7 +133,8 @@ def build_format(height: Optional[int], fps: Optional[int], container: str = "mp
         alternatives.append(f"b{exact}[ext=mp4]{_H264}")
     alternatives.append(f"b{cap}")
 
-    return "/".join(alternatives)
+    # 5) تفضيل m3u8 للأبدال المرساة بارتفاع دقيق (انظر _prefer_fragmented).
+    return "/".join(a for alt in alternatives for a in _prefer_fragmented(alt))
 
 
 def quality_mismatch(
@@ -247,6 +277,10 @@ def build_ytdlp_opts(
         "continuedl": True,
         "retries": 5,
         "fragment_retries": 5,
+        # تزامن تنزيل الشظايا: الافتراضي شظية واحدة في كل مرة، وهو ما
+        # يبطئ روابط HLS/DASH كثيراً؛ 8 شظايا توازية تعوض تقييد
+        # الاتصال الواحد وتقترب من سرعة السطر.
+        "concurrent_fragment_downloads": 8,
         "noplaylist": True,
         "progress_hooks": [hooks.progress],
         "postprocessor_hooks": [hooks.post],

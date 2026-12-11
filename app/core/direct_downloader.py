@@ -24,7 +24,10 @@ class DirectDownloadResult:
 class DirectDownloader:
     """تحميل الملفات العادية عبر HTTP مع دعم الاستئناف وحد السرعة."""
 
-    CHUNK_SIZE = 8192
+    # 256 KiB: شرائح صغيرة (8 KiB) تفرض استدعاء نظام لكل قطعة وتبطئ
+    # التنزيل المباشر؛ القطعة الكبيرة تقلل الاستدعاءات وتبقى مرونة
+    # الاستئناف والإلغاء ضمن حد معقول.
+    CHUNK_SIZE = 262144
 
     def __init__(
         self,
@@ -169,8 +172,9 @@ class DirectDownloader:
                                     downloaded_bytes=bytes_read,
                                 )
                             if chunk:
+                                # بلا flush لكل قطعة: الإغلاق عند الخروج يكفي،
+                                # وflush المتكرر مع8KiB كان يبطئ التنزيل.
                                 f.write(chunk)
-                                f.flush()
                                 bytes_read += len(chunk)
                                 self._throttle(bytes_read, start_time)
 
