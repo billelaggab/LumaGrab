@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 import threading
 import time
 import uuid
@@ -118,6 +119,24 @@ class DownloadWorker(QThread):
         self.engine.cancel()
 
 
+def _join_on_exit(workers: set[DownloadWorker]) -> None:
+    """ينضم إلى عمال ما زالوا يعملين عند نهاية المفسّر قبل تدمير كائناتهم.
+
+    تُسجَّل عبر atexit لأن مراجع الوحدات تُمسح بعد تشغيل مسجّلات atexit؛
+    بدون هذا الانضمام قد يُدمَّر QThread وهو ما زال يعمل فتظهر رسالة
+    «QThread: Destroyed while thread is still running».
+    """
+
+    def join_leftovers() -> None:
+        for worker in workers:
+            try:
+                worker.wait(10000)
+            except RuntimeError:
+                pass
+
+    atexit.register(join_leftovers)
+
+
 class QueueManager(QObject):
     """يدير طابور التحميلات والتزامن والحالة."""
 
@@ -182,6 +201,8 @@ class QueueManager(QObject):
             except RuntimeError:
                 pass
         self._live_workers = still_running
+        if still_running:
+            _join_on_exit(still_running)
         self._workers.clear()
         self.db.close()
 

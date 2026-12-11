@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import signal
 import sys
 
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -63,6 +65,58 @@ def _load_app_fonts(app: QApplication) -> str | None:
     return family
 
 
+# نُبقي مرجعاً حيّاً لكل مؤقّت كي لا يجمعه garbage collector قبل نهاية التطبيق
+_sigint_pollers: list[QTimer] = []
+
+
+def _install_sigint_handler(app: QApplication) -> None:
+    """يحوّل إشارة Ctrl+C إلى إغلاق نظيف عبر حلقة الأحداث.
+
+    بدون هذا المعامل تُرفع KeyboardInterrupt خارج app.exec() مباشرةً فتُهدر
+    خطوات الإغلاق (إلغاء التنزيلات وإغلاق قاعدة البيانات) ويبقى مفكّر الخيوط
+    الخاص بـ yt-dlp حيّاً حتى نهاية المفسّر، فتظهر أخطاء
+    «Exception ignored on threading shutdown» و«QThread: Destroyed».
+    """
+
+    def _quit(_signum: int, _frame: object) -> None:
+        app.quit()
+
+    try:
+        signal.signal(signal.SIGINT, _quit)
+    except (ValueError, OSError):
+        # ليست الخيط الرئيسي أو منصة لا تدعم التسجيل — يبقى السلوك الافتراضي
+        pass
+
+
+def _start_sigint_poller() -> None:
+    """يضمن وصول مؤشّر الإشارة إلى كود بايثون أثناء خمول حلقة الأحداث.
+
+    حلقة أحداث Qt الخاملة لا تنفّذ أي كود بايثون، فتبقى إشارة SIGINT
+    معلّقة إلى أن يحدث شيء ما؛ مؤقّت مناوب كل 200 مللي ثانية يضمن فحص
+    الإشارة دورياً فيُعالَج Ctrl+C خلال أجزاء من الثانية دائماً.
+    """
+    poller = QTimer()
+    poller.setInterval(200)
+    poller.timeout.connect(lambda: None)
+    poller.start()
+    _sigint_pollers.append(poller)
+
+
+def run_app(app: QApplication, window: MainWindow) -> int:
+    """يشغّل حلقة الأحداث وينهي التنزيلات بشكل نظيف في كل مسارات الخروج."""
+    _install_sigint_handler(app)
+    _start_sigint_poller()
+    try:
+        return app.exec()
+    except KeyboardInterrupt:
+        # احتياطي: إن وصل الاستثناء من مصدر آخر غير إشارة SIGINT المُعالَجة
+        return 1
+    finally:
+        # استدعاء متكرّر آمن (idempotent): يُنفَّذ عبر aboutToQuit في الإغلاق
+        # العادي، ويغطّي هنا الحالات التي لا تصل فيها الإشارة إلى الحلقة
+        window.shutdown()
+
+
 def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("LumaGrab")
@@ -116,7 +170,7 @@ def main() -> int:
     )
     window.show()
 
-    return app.exec()
+    return run_app(app, window)
 
 
 if __name__ == "__main__":

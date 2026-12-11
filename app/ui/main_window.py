@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
@@ -53,6 +54,23 @@ from app.utils.paths import download_dir, resource_path
 
 # خيوط التحليل الجارية (مرجع حيّ حتى لا تُحذف قبل انتهائها)
 _LIVE_ANALYZE_THREADS: set[AnalyzeThread] = set()
+
+
+def _join_analyze_threads_on_exit() -> None:
+    """ينضم إلى خيوط التحليل الباقية عند نهاية المفسّر.
+
+    تُسجَّل عبر atexit قبل مسح مراجع الوحدات؛ بدون هذا الانضمام قد يُدمَّر
+    QThread وهو ما زال يعمل فتظهر رسالة
+    «QThread: Destroyed while thread is still running».
+    """
+    for thread in list(_LIVE_ANALYZE_THREADS):
+        try:
+            thread.wait(10000)
+        except RuntimeError:
+            pass
+
+
+atexit.register(_join_analyze_threads_on_exit)
 
 
 class MainWindow(QMainWindow):
@@ -1053,6 +1071,10 @@ class MainWindow(QMainWindow):
             return
         self._shutdown_once()
         super().closeEvent(event)
+
+    def shutdown(self) -> None:
+        """إنهاء نظيف قابل للاستدعاء من نقطة الدخول (مثل Ctrl+C)."""
+        self._shutdown_once()
 
     def _shutdown_once(self) -> None:
         if self._shut_down:
